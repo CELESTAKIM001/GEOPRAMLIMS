@@ -1,0 +1,14 @@
+{% extends "email/base.html" %}
+{% block preheader %}Payment of {{ inv.currency }} {{ inv.total|money }} received. Receipt {{ inv.receipt_number }}.{% endblock %}
+{% block heading %}Payment received, thank you!{% endblock %}
+{% block body %}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#111111;color:#FFFFFF;border-radius:12px;margin:0 0 14px"><tr><td style="padding:18px 18px">
+  <div style="font-size:13px;color:#BBBBBB">Amount paid</div>
+  <div style="font-size:28px;font-weight:bold;margin:2px 0 8px">{{ inv.currency }} {{ inv.total|money }}</div>
+  <div style="font-size:13px;line-height:1.7">Receipt <b>{{ inv.receipt_number }}</b><br>Invoice {{ inv.number }}<br>{% if inv.mpesa_receipt %}M-Pesa code <b>{{ inv.mpesa_receipt }}</b><br>{% endif %}Paid {{ inv.paid_at|local }} · {{ inv.method }}</div>
+</td></tr></table>
+<p style="margin:0 0 6px">Received from <b>{{ inv.bill_to.name }}</b>{% if inv.bill_to.institution %}, {{ inv.bill_to.institution }}{% endif %}, for <b>{{ inv.kind }}: {{ inv.assessment_title }}</b>.</p>
+{% include "email/_lines.html" %}
+<p style="margin:0 0 6px">Your assessment is ready to publish and share.</p>
+{% set href = url %}{% set label = 'Open receipt' %}{% include "email/_button.html" %}
+{% endblock %}

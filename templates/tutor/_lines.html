@@ -1,0 +1,9 @@
+<div class="table-wrap"><table class="lines">
+  <thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Unit ({{ d.currency }})</th><th class="num">Amount ({{ d.currency }})</th></tr></thead>
+  <tbody>{% for l in d.lines %}<tr><td>{{ l.desc }}</td><td class="num">{{ l.qty }}</td><td class="num">{{ l.unit|money }}</td><td class="num">{{ l.amount|money }}</td></tr>{% endfor %}</tbody>
+  <tfoot>
+    <tr><td colspan="3" class="num">Subtotal</td><td class="num">{{ d.subtotal|money }}</td></tr>
+    {% if d.vat_percent %}<tr><td colspan="3" class="num">VAT {{ d.vat_percent }}%</td><td class="num">{{ d.vat|money }}</td></tr>{% endif %}
+    <tr class="grand"><td colspan="3" class="num">Total (rounded to whole {{ d.currency }})</td><td class="num">{{ d.currency }} {{ d.total|money }}</td></tr>
+  </tfoot>
+</table></div>

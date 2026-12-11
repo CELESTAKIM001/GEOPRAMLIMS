@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Billing · {{ a.title }}{% endblock %}
+{% block content %}
+{% include "tutor/_tabs.html" %}
+{% if not ok %}<div class="banner warn"><div class="grow"><b>Your institution is not verified yet.</b> GEOPRAM must verify it before you can pay or publish.</div><a class="btn btn-sm" href="/tutor/institution">Send a document</a></div>{% endif %}
+<div class="grid2">
+  <section class="card">
+    <h2>What you are paying for</h2>
+    <table class="kv">
+      <tr><th>Type</th><td>{{ a.kind }}</td></tr>
+      <tr><th>Candidates planned</th><td>{{ a.plan_seats }} <a class="small" href="/tutor/assessments/{{ a._id }}">change</a></td></tr>
+      <tr><th>Candidates paid</th><td>{{ a.paid_seats or 0 }}</td></tr>
+      <tr><th>Results analysis</th><td>{{ 'Paid' if a.paid_analysis else ('Planned' if a.plan_analysis else 'Not added') }}</td></tr>
+    </table>
+    {% if q.lines %}
+      <h3 class="mt">Amount due now</h3>
+      {% set d = q %}{% include "tutor/_lines.html" %}
+      <form method="post" class="mt"><input type="hidden" name="_csrf" value="{{ csrf_token }}">
+        <button class="btn btn-block" type="submit" {% if not ok %}disabled{% endif %}>{{ 'Activate (no charge)' if q.total == 0 else 'Create invoice & pay with M-Pesa' }}</button></form>
+      <p class="small muted">Calculated from the current GEOPRAM rates. The invoice is also emailed to you.</p>
+    {% else %}
+      <div class="banner dark mt"><b>Everything planned is paid.</b> <a class="btn btn-sm btn-light" href="/tutor/assessments/{{ a._id }}/share">Share it</a></div>
+    {% endif %}
+  </section>
+  <section class="card">
+    <h2>Invoices for this assessment</h2>
+    <ul class="list">{% for i in invoices %}<li class="row between wrap-row"><a href="/tutor/invoices/{{ i._id }}">{{ i.number }}</a><span>{{ i.currency }} {{ i.total|money }} <span class="chip {{ i.status }}">{{ i.status }}</span></span></li>{% else %}<li class="empty">None yet.</li>{% endfor %}</ul>
+    <img src="/static/img/results-report.webp" alt="" loading="lazy" style="border-radius:12px;margin-top:8px">
+  </section>
+</div>
+{% endblock %}

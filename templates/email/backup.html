@@ -1,0 +1,21 @@
+{% extends "email/base.html" %}
+{% block preheader %}Backup of {{ man.counts.values()|sum }} records, {{ size_kb }} KB.{% endblock %}
+{% block heading %}Data backup{% if parts > 1 %} · part {{ part }} of {{ parts }}{% endif %}{% endblock %}
+{% block body %}
+<p style="margin:0 0 12px">Attached is the {{ 'scheduled ' ~ freq if reason == 'schedule' else reason }} backup of GEOPRAM LIMS, made {{ man.created_local }} (Nairobi time).</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#111111;color:#FFFFFF;border-radius:12px;margin:0 0 14px"><tr><td style="padding:16px 18px;font-size:13px;line-height:1.7">
+  File <b>{{ fname }}</b>{% if parts > 1 %} (part {{ part }} of {{ parts }}: <b>{{ fname }}.{{ '%03d'|format(part) }}</b>){% endif %}<br>
+  Size {{ size_kb }} KB · formats: JSON (restorable) + CSV (Excel)<br>
+  {% if man.encrypted %}Encrypted with AES: open with 7-Zip and the server's BACKUP_ZIP_PASSWORD{% else %}Not encrypted: store it safely{% endif %}<br>
+  Fingerprint {{ man.fingerprint[:16] }}…
+</td></tr></table>
+{% if part == 1 %}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;border-collapse:collapse">
+  <tr><td style="padding:6px 0;border-bottom:2px solid #111111;font-weight:bold">Collection</td><td align="right" style="padding:6px 0;border-bottom:2px solid #111111;font-weight:bold">Records</td></tr>
+  {% for c, n in man.counts.items() %}<tr><td style="padding:6px 0;border-bottom:1px solid #EEEEEE">{{ c }}</td><td align="right" style="padding:6px 0;border-bottom:1px solid #EEEEEE">{{ n }}</td></tr>{% endfor %}
+</table>
+{% if last %}<p style="margin:12px 0 0;color:#777777;font-size:13px">Previous backup: {{ last.at|local }}.</p>{% endif %}
+{% endif %}
+{% if parts > 1 %}<p style="margin:12px 0;background:#FDECEE;color:#9E0B22;padding:12px 14px;border-radius:8px">This backup is split into {{ parts }} emails. Save every part in one folder and join them as explained in RESTORE.txt (Windows: <code>copy /b file.zip.001 + file.zip.002 file.zip</code>).</p>{% endif %}
+<p style="margin:12px 0 0;color:#777777;font-size:13px">This email contains personal data of your users. Keep it in a secure mailbox and do not forward it.</p>
+{% endblock %}

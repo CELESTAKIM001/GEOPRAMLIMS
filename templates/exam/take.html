@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}{{ a.title }}{% endblock %}
+{% block nav %}{% endblock %}
+{% block body_class %}protected exam-mode{% endblock %}
+{% block body_attrs %}data-watermark="{{ t.name }} · {{ t.reg or t.email or '' }}"
+  data-violation-url="/api/attempt/{{ t.token }}/violation" data-answer-url="/api/attempt/{{ t.token }}/answer"
+  data-result-url="/a/t/{{ t.token }}/result" data-remaining="{{ remaining if remaining is not none else '' }}"
+  data-fullscreen="{{ 1 if a.require_fullscreen else 0 }}" data-limit="{{ a.max_violations }}"{% endblock %}
+{% block content %}
+<div class="exam-head">
+  <div><b>{{ a.title }}</b><span class="muted small">{{ t.name }}{% if t.reg %} · {{ t.reg }}{% endif %}</span></div>
+  <div class="row gap"><span class="pill" id="answered">{{ answers|length }}/{{ questions|length }} answered</span>{% if remaining is not none %}<span class="pill timer" id="timer" aria-live="polite">--:--</span>{% endif %}</div>
+</div>
+<div class="exam-layout">
+  <aside class="card qnav-card">
+    <div class="qnav-title">Quiz navigation</div>
+    <div class="qnav" id="qnav">{% for q in questions %}<a href="#q{{ loop.index }}" data-q="{{ q.id }}" class="{{ 'answered' if answers.get(q.id) }}">{{ loop.index }}</a>{% endfor %}</div>
+    <p class="small muted">Violations: <b id="violCount">{{ t.violations }}</b>{% if a.max_violations %} of {{ a.max_violations }}{% endif %}</p>
+    <button class="btn btn-block" type="button" data-submit>Finish attempt</button>
+  </aside>
+  <div class="exam-questions" id="questions">
+    {% for q in questions %}
+    <section class="qbox" id="q{{ loop.index }}">
+      <div class="qinfo">Question <b>{{ loop.index }}</b><span>Marked out of {{ q.marks|round(2) }}</span></div>
+      <div class="qbody" role="radiogroup" aria-labelledby="qt{{ q.id }}">
+        <p class="qtext" id="qt{{ q.id }}">{{ q.text }}</p>
+        {% for c in q.choices %}<label class="opt"><input type="radio" name="q{{ q.id }}" value="{{ c.id }}" data-q="{{ q.id }}" {% if answers.get(q.id) == c.id %}checked{% endif %}><span class="letter">{{ 'abcdefgh'[loop.index0] }}.</span> <span>{{ c.text }}</span></label>{% endfor %}
+        <button type="button" class="link-btn small clear-btn" data-clear="{{ q.id }}">Clear my choice</button>
+      </div>
+    </section>
+    {% endfor %}
+    <div class="card center"><p>Check your answers, then finish. You cannot change them afterwards.</p><button class="btn" type="button" data-submit>Finish attempt</button></div>
+  </div>
+</div>
+<form method="post" action="/a/t/{{ t.token }}/submit" id="submitForm" data-noload><input type="hidden" name="_csrf" value="{{ csrf_token }}"></form>
+<div class="gate" id="gate" hidden><div class="gate-box"><h2 id="gateTitle">Ready?</h2><p id="gateText"></p><button class="btn" type="button" id="gateBtn">Continue</button></div></div>
+{% endblock %}
+{% block scripts %}<script src="/static/js/protect.js"></script><script src="/static/js/exam.js?v=3"></script>{% endblock %}

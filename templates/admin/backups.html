@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Backups{% endblock %}
+{% block content %}
+<h1>Data backups</h1>
+{% include "admin/_nav.html" %}
+{% if not cron_ok %}<div class="banner warn"><b>CRON_SECRET is not set.</b> Add it in Vercel so the daily backup check can run. Until then use "Email a backup now".</div>{% endif %}
+{% if not encrypted %}<div class="banner warn"><div class="grow"><b>Backups are not password-protected.</b> They contain everyone's names, emails and phone numbers. Set BACKUP_ZIP_PASSWORD in Vercel to AES-encrypt the zip.</div></div>{% endif %}
+<div class="grid2">
+  <section class="card">
+    <h2>Schedule</h2>
+    <form method="post" class="form">
+      <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+      <label>Send backups to<input type="email" name="backup_email" value="{{ S.backup_email }}" placeholder="{{ to }}"></label>
+      <p class="small muted" style="margin-top:-6px">Blank = the first admin email ({{ config.GP.ADMIN_EMAILS[0] if config.GP.ADMIN_EMAILS else 'not set' }}). Now sending to <b>{{ to }}</b>.</p>
+      <label>How often
+        <select name="backup_frequency">{% for v, l in [('daily','Daily'),('weekly','Weekly'),('monthly','Monthly'),('off','Off')] %}<option value="{{ v }}" {% if S.backup_frequency == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+      </label>
+      <div class="checks"><label><input type="checkbox" name="backup_only_changes" {% if S.backup_only_changes %}checked{% endif %}> Only send when data has changed since the last backup</label></div>
+      <button class="btn" type="submit">Save schedule</button>
+    </form>
+    <p class="small muted">Vercel checks once a day (about 03:00 Nairobi time). Each backup is one zip with every collection in <b>two formats</b>: JSON (restorable) and CSV (Excel), plus a checksum manifest. Zips over {{ '%g'|format(max_mb) }} MB come in several emails.</p>
+  </section>
+  <section class="card">
+    <h2>Now</h2>
+    <table class="kv small">
+      <tr><th>Last backup sent</th><td>{% if last %}{{ last.at|local }} ({{ (last.size // 1024) }} KB){% else %}never{% endif %}</td></tr>
+      <tr><th>Encryption</th><td>{{ 'AES (BACKUP_ZIP_PASSWORD)' if encrypted else 'none' }}</td></tr>
+    </table>
+    <div class="row gap wrap-row">
+      <form method="post" action="/admin/backups/run"><input type="hidden" name="_csrf" value="{{ csrf_token }}"><button class="btn" type="submit">Email a backup now</button></form>
+      <a class="btn btn-outline" href="/admin/backups/download">Download now</a>
+    </div>
+    <h3 class="mt">What is backed up</h3>
+    <div class="table-wrap"><table class="small"><tbody>{% for c, n in counts.items() %}<tr><td>{{ c }}</td><td class="num">{{ n }}</td></tr>{% endfor %}</tbody></table></div>
+    <p class="small muted">One-time email codes are not backed up (they expire in minutes).</p>
+  </section>
+</div>
+<section class="card">
+  <h2>Backup log</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>When</th><th>Why</th><th>Status</th><th>Size</th><th>Sent to</th><th>Notes</th></tr></thead>
+    <tbody>{% for b in log %}
+      <tr><td class="small">{{ b.at|local }}</td><td class="small">{{ b.reason }}</td>
+        <td><span class="chip {{ {'sent':'success','failed':'failed','skipped':'draft','downloaded':'sent'}.get(b.status, 'draft') }}">{{ b.status }}</span></td>
+        <td class="small">{{ ((b.size or 0) // 1024) }} KB{% if b.parts and b.parts > 1 %} · {{ b.parts }} parts{% endif %}</td>
+        <td class="small">{{ b.to or '—' }}</td><td class="small">{{ b.note or b.error or '' }}</td></tr>
+    {% else %}<tr><td colspan="6" class="empty">No backups yet.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+{% endblock %}

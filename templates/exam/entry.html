@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}{{ a.title }}{% endblock %}
+{% block body_class %}protected{% endblock %}
+{% block content %}
+<div class="auth-split">
+  {% set side_img = 'exam-lab.webp' %}{% set side_title = a.institution_name or 'GEOPRAM LIMS' %}{% set side_text = a.kind ~ ' set by ' ~ a.tutor_name %}
+  {% include "auth/_side.html" %}
+  <div class="panel">
+    <p class="eyebrow">{{ a.kind }}{% if a.unit %} · {{ a.unit }}{% endif %}</p>
+    <h1>{{ a.title }}</h1>
+    {% if a.instructions %}<p style="white-space: pre-line">{{ a.instructions }}</p>{% endif %}
+    <table class="kv small">
+      <tr><th>Opens</th><td>{{ a.open_at|local }}</td></tr><tr><th>Closes</th><td>{{ a.close_at|local }}</td></tr>
+      <tr><th>Time limit</th><td>{{ (a.time_limit ~ ' minutes') if a.time_limit else 'None' }}</td></tr>
+      <tr><th>Questions</th><td>{{ a.questions|length }} ({{ total|round(1) }} marks)</td></tr>
+    </table>
+    {% if not seb_ok %}
+      <div class="flash flash-error">Open this in <b>Safe Exam Browser</b>. Ask your tutor or invigilator for the setup file.</div>
+    {% elif not open %}
+      <div class="flash flash-warn">This assessment is not open right now.</div>
+    {% else %}
+      {% if error %}<div class="flash flash-error" role="alert">{{ error }}</div>{% endif %}
+      <form method="post" class="form" autocomplete="off">
+        <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+        {% if a.access_mode == 'code' %}<label>Access code from your tutor<input name="code" required autocapitalize="characters" value="{{ request.form.get('code','') }}"></label>{% endif %}
+        {% if a.access_mode in ('email_domain','email_list') %}<label>Email{% if a.access_mode == 'email_domain' %} (ends with @{{ a.email_domain }}){% endif %}<input type="email" name="email" required value="{{ request.form.get('email','') }}"></label>{% endif %}
+        <label>Full name<input name="name" {% if a.access_mode != 'name_list' %}required{% endif %} value="{{ request.form.get('name','') }}"></label>
+        {% if a.access_mode in ('code','open','name_list') %}<label>Registration number<input name="reg_no" {% if a.access_mode != 'name_list' %}required{% endif %} value="{{ request.form.get('reg_no','') }}"></label>{% endif %}
+        <div class="rules small"><b>During the attempt</b><ul>
+          <li>Copying, pasting, right-click and printing are disabled.</li>
+          <li>Leaving the page or switching apps{% if a.require_fullscreen %} or full screen{% endif %} is recorded{% if a.max_violations %}; after {{ a.max_violations }} times your attempt is submitted automatically{% endif %}.</li>
+          <li>Your name is shown as a watermark on every screen.</li>
+          {% if a.time_limit %}<li>The timer keeps running even if you close the page.</li>{% endif %}
+          {% if a.verify_email %}<li>You will confirm your email with a 6-digit code first.</li>{% endif %}</ul></div>
+        <button class="btn btn-block" type="submit">Start attempt</button>
+      </form>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}<script src="/static/js/protect.js"></script>{% endblock %}

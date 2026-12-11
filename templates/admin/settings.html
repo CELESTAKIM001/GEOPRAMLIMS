@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}GEOPRAM settings{% endblock %}
+{% block content %}
+<h1>GEOPRAM settings</h1>
+{% include "admin/_nav.html" %}
+<form method="post" class="form">
+  <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+  <section class="card">
+    <h2>Rates</h2>
+    <p class="muted small">Invoice = setup fee + (candidates × per-candidate rate) + analysis (if the tutor ticks it) + VAT. Totals are rounded up to whole shillings for M-Pesa. Leave 0 to make something free.</p>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Assessment</th><th>Setup fee ({{ S.currency }})</th><th>Per candidate ({{ S.currency }})</th></tr></thead>
+      <tbody>
+      {% for k in ['QUIZ','CAT','RAT','EXAM'] %}{% set r = S.rates[k] %}
+        <tr><td><b>{{ k }}</b></td>
+          <td><input type="number" step="0.01" min="0" name="{{ k }}_base" value="{{ r.base }}" aria-label="{{ k }} setup fee"></td>
+          <td><input type="number" step="0.01" min="0" name="{{ k }}_per" value="{{ r.per_candidate }}" aria-label="{{ k }} per candidate"></td></tr>
+      {% endfor %}
+        <tr><td><b>Results analysis</b></td>
+          <td><input type="number" step="0.01" min="0" name="an_base" value="{{ S.analysis.base }}" aria-label="Analysis fee"></td>
+          <td><input type="number" step="0.01" min="0" name="an_per" value="{{ S.analysis.per_candidate }}" aria-label="Analysis per candidate"></td></tr>
+      </tbody>
+    </table></div>
+    <div class="grid2 mt">
+      <label>VAT %<input type="number" step="0.01" min="0" name="vat_percent" value="{{ S.vat_percent }}"></label>
+      <label>Currency<input name="currency" value="{{ S.currency }}" maxlength="3"></label>
+    </div>
+  </section>
+  <section class="card">
+    <h2>Verification &amp; email</h2>
+    <div class="checks">
+      <label><input type="checkbox" name="require_verification" {% if S.require_verification %}checked{% endif %}> Institutions must be verified by GEOPRAM before tutors can pay or publish</label>
+      <label><input type="checkbox" name="copy_uploads_to_admin" {% if S.copy_uploads_to_admin %}checked{% endif %}> Send admin a copy of every uploaded document (student submissions, reports)</label>
+      <label><input type="checkbox" name="copy_receipts_to_admin" {% if S.copy_receipts_to_admin %}checked{% endif %}> Send admin a copy of every receipt</label>
+    </div>
+    <label>Admin copy email (blank = DOCS_EMAIL: {{ docs_email or 'not set' }})<input type="email" name="admin_copy_email" value="{{ S.admin_copy_email }}"></label>
+    <p class="small muted">Uploaded documents are never stored: they go to the tutor (student submissions) or to DOCS_EMAIL (institution verification).</p>
+  </section>
+  <button class="btn" type="submit">Save settings</button>
+</form>
+{% endblock %}

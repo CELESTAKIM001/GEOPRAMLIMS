@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Questions · {{ a.title }}{% endblock %}
+{% block content %}
+{% include "tutor/_tabs.html" %}
+<section class="card">
+  <div class="row between wrap-row"><h2>Questions ({{ a.questions|length }} · {{ total|round(1) }} marks)</h2></div>
+  {% for q in a.questions %}
+  <div class="qbox">
+    <div class="qinfo">Question <b>{{ loop.index }}</b><span>{{ q.marks|round(1) }} mark{{ 's' if q.marks != 1 }}</span></div>
+    <div class="qbody">
+      <p class="qtext">{{ q.text }}</p>
+      <ol class="choices" type="a">{% for c in q.choices %}<li class="{{ 'correct' if c.correct }}">{{ c.text }}{% if c.correct %} <span class="badge badge-ok">Correct</span>{% endif %}</li>{% endfor %}</ol>
+      <form method="post" class="right" data-confirm="Delete this question?"><input type="hidden" name="_csrf" value="{{ csrf_token }}"><input type="hidden" name="mode" value="delete"><input type="hidden" name="qid" value="{{ q.id }}"><button class="link-btn danger" type="submit">Delete</button></form>
+    </div>
+  </div>
+  {% else %}<div class="empty-art"><img src="/static/img/empty-state.webp" alt=""><p class="muted">No questions yet: add one below or paste a whole paper.</p></div>{% endfor %}
+  {% if a.questions %}<a class="btn" href="/tutor/assessments/{{ a._id }}/billing">Next: billing →</a>{% endif %}
+</section>
+<div class="grid2" id="add">
+  <section class="card">
+    <h2>Add one question</h2>
+    <form method="post" class="form">
+      <input type="hidden" name="_csrf" value="{{ csrf_token }}"><input type="hidden" name="mode" value="single">
+      <label>Question<textarea name="text" rows="3" required></textarea></label>
+      <label class="w-sm">Marks<input type="number" name="marks" value="1" min="0" step="0.5"></label>
+      <fieldset class="choice-edit"><legend>Choices: tick the correct one</legend>
+        {% for i in range(6) %}<div class="row gap"><input type="radio" name="correct" value="{{ i }}" aria-label="Choice {{ 'abcdef'[i] }} is correct" {% if i == 0 %}required{% endif %}><b>{{ 'abcdef'[i] }}.</b><input name="c{{ i }}" class="grow" aria-label="Choice {{ 'abcdef'[i] }}" {% if i < 2 %}required{% endif %} placeholder="{{ '' if i < 4 else 'optional' }}"></div>{% endfor %}
+      </fieldset>
+      <button class="btn" type="submit">Add question</button>
+    </form>
+  </section>
+  <section class="card">
+    <h2>Paste many questions</h2>
+    <form method="post" class="form">
+      <input type="hidden" name="_csrf" value="{{ csrf_token }}"><input type="hidden" name="mode" value="bulk">
+      <p class="muted small">Blank line between questions. <b>*</b> after the correct choice. <b>[2]</b> at the end of a question = 2 marks.</p>
+      <textarea name="bulk" rows="14" class="mono" placeholder="1. ---------- the time our boss is sixty, he will have worked for forty years.
+a) By *
+b) When
+c) Over
+d) Until
+
+2. ---------- have you been learning English? [2]
+a) How long *
+b) For how long time
+c) How many time
+d) How long time"></textarea>
+      <button class="btn btn-outline" type="submit">Import questions</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

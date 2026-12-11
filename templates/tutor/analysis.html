@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Analysis · {{ a.title }}{% endblock %}
+{% block content %}
+{% include "tutor/_tabs.html" %}
+{% if not r.count %}
+  <div class="card empty-art"><img src="/static/img/empty-state.webp" alt=""><p class="muted">The analysis appears after the first submitted attempt.</p></div>
+{% else %}
+<div class="stats">
+  <div class="stat"><span>Candidates</span><b>{{ r.count }}</b></div>
+  <div class="stat"><span>Mean</span><b>{{ r.mean|round(2) }} / {{ r.total_marks|round(1) }}</b></div>
+  <div class="stat"><span>Pass rate (≥ {{ r.pass_mark|round|int }}%)</span><b>{{ r.pass_rate|round(1) }}%</b></div>
+  <div class="stat"><span>High / median / low</span><b>{{ r.high|round(1) }} / {{ r.median|round(1) }} / {{ r.low|round(1) }}</b></div>
+</div>
+<div class="grid2">
+  <section class="card">
+    <h2>Grade distribution</h2>
+    {% for gr in r.grades %}<div class="hbar"><span class="lab">Grade {{ gr.grade }}</span><span class="trk"><span style="width: {{ gr.pct }}%"></span></span><span class="val">{{ gr.n }} ({{ gr.pct|round|int }}%)</span></div>{% endfor %}
+    <p class="small muted">Bands: A ≥ 70, B ≥ 60, C ≥ 50, D ≥ 40, E below 40. Standard deviation {{ r.stdev|round(2) }} marks.</p>
+  </section>
+  <section class="card">
+    <h2>Score spread</h2>
+    {% for h in r.hist %}<div class="hbar"><span class="lab">{{ h.label }}</span><span class="trk"><span style="width: {{ h.pct }}%"></span></span><span class="val">{{ h.n }}</span></div>{% endfor %}
+  </section>
+</div>
+<section class="card">
+  <h2>Question by question</h2>
+  <p class="small muted">Difficulty = share of candidates who got it right. Discrimination = top 27% minus bottom 27% (near 0 or negative: the question does not separate strong from weak candidates; check it).</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>#</th><th>Question</th><th>Correct</th><th>Discrimination</th><th>Most chosen wrong answer</th></tr></thead>
+    <tbody>{% for q in r.questions %}
+      <tr><td>{{ q.n }}</td><td>{{ q.text }}</td>
+        <td class="{{ 'diff-hard' if q.difficulty < 40 else 'diff-easy' }}"><b>{{ q.difficulty|round|int }}%</b></td>
+        <td>{{ q.discrimination|round(2) }}</td>
+        <td class="small">{% if q.top_wrong %}{{ q.top_wrong.text }} ({{ q.top_wrong.n }}){% else %}—{% endif %}{% if q.blank %}<br>{{ q.blank }} left blank{% endif %}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+</section>
+<div class="row gap wrap-row no-print"><button class="btn btn-outline" type="button" onclick="window.print()">Print / save PDF</button>
+  <form method="post" action="/tutor/assessments/{{ a._id }}/email-report"><input type="hidden" name="_csrf" value="{{ csrf_token }}"><button class="btn" type="submit">Email me this report</button></form></div>
+{% endif %}
+{% endblock %}

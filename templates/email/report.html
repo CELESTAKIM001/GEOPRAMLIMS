@@ -1,0 +1,22 @@
+{% extends "email/base.html" %}
+{% block heading %}Results: {{ a.title }}{% endblock %}
+{% block body %}
+<p style="margin:0 0 12px">{{ a.kind }}{% if a.unit %} · {{ a.unit }}{% endif %}. The full list of attempts is attached as a CSV file (opens in Excel).</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;margin:10px 0">
+  <tr><td style="padding:6px 0;color:#777777">Submitted attempts</td><td align="right"><b>{{ done|length }}</b></td></tr>
+  {% if r and r.count %}
+  <tr><td style="padding:6px 0;color:#777777">Mean</td><td align="right"><b>{{ r.mean|round(2) }} / {{ r.total_marks|round(1) }}</b></td></tr>
+  <tr><td style="padding:6px 0;color:#777777">Pass rate (≥ {{ r.pass_mark|round|int }}%)</td><td align="right"><b>{{ r.pass_rate|round(1) }}%</b></td></tr>
+  <tr><td style="padding:6px 0;color:#777777">Highest / lowest</td><td align="right"><b>{{ r.high|round(1) }} / {{ r.low|round(1) }}</b></td></tr>
+  {% endif %}
+</table>
+{% if r and r.count %}
+<p style="margin:14px 0 6px;font-weight:bold">Grade distribution</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:13px">
+{% for gr in r.grades %}<tr><td style="width:60px;padding:3px 0">Grade {{ gr.grade }}</td><td style="padding:3px 6px"><div style="background:#EEEEEE;border-radius:4px"><div style="background:#C8102E;height:12px;border-radius:4px;width:{{ gr.pct|round|int }}%"></div></div></td><td align="right" style="width:70px">{{ gr.n }}</td></tr>{% endfor %}
+</table>
+<p style="margin:14px 0 6px;font-weight:bold">Hardest questions</p>
+<ol style="margin:0;padding-left:18px;font-size:13px">{% for q in (r.questions|sort(attribute='difficulty'))[:5] %}<li style="margin:4px 0">{{ q.text[:120] }} <b>{{ q.difficulty|round|int }}% correct</b></li>{% endfor %}</ol>
+{% elif not r %}<p style="margin:10px 0;color:#777777;font-size:13px">Add the results analysis option to get grade distribution, pass rate and question difficulty.</p>{% endif %}
+{% set href = url %}{% set label = 'Open results' %}{% include "email/_button.html" %}
+{% endblock %}

@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Pricing{% endblock %}
+{% block content %}
+<h1>Pricing</h1>
+<p class="lead">You pay per assessment for what you actually run. The invoice is calculated automatically from the number of candidates and whether you add results analysis.</p>
+{% set any = namespace(v=false) %}
+{% for k, r in S.rates.items() %}{% if r.base or r.per_candidate %}{% set any.v = true %}{% endif %}{% endfor %}
+<section class="card">
+  {% if any.v %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Assessment</th><th class="num">Setup fee</th><th class="num">Per candidate</th></tr></thead>
+    <tbody>
+      {% for k in ['QUIZ','CAT','RAT','EXAM'] %}{% set r = S.rates[k] %}
+      <tr><td><b>{{ k }}</b></td><td>{{ S.currency }} {{ r.base|money }}</td><td>{{ S.currency }} {{ r.per_candidate|money }}</td></tr>
+      {% endfor %}
+      <tr><td><b>Results analysis</b> (optional)</td><td>{{ S.currency }} {{ S.analysis.base|money }}</td><td>{{ S.currency }} {{ S.analysis.per_candidate|money }}</td></tr>
+    </tbody>
+  </table></div>
+  {% if S.vat_percent %}<p class="small muted">VAT {{ S.vat_percent }}% is added to the invoice.</p>{% endif %}
+  {% else %}
+  <p>Prices are being set. {% if contact_email %}Email <a href="mailto:{{ contact_email }}">{{ contact_email }}</a> for a quote.{% endif %}</p>
+  {% endif %}
+  <p class="small muted">Pay by M-Pesa from the invoice page. Your receipt is emailed immediately.</p>
+</section>
+<a class="btn" href="/register">Register your institution</a>
+{% endblock %}

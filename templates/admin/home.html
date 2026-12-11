@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Admin{% endblock %}
+{% block content %}
+<h1>GEOPRAM admin</h1>
+{% include "admin/_nav.html" %}
+{% if not rates_set %}<div class="banner warn"><b>Rates are not set.</b> Every invoice is KES 0, so assessments are free until you set prices. <a class="btn btn-sm" href="/admin/settings">Set rates</a></div>{% endif %}
+{% if backup_warn %}<div class="banner warn"><div class="grow"><b>Backups:</b> {{ backup_warn }}</div><a class="btn btn-sm" href="/admin/backups">Open backups</a></div>{% endif %}
+{% if stats.pending %}<div class="banner dark"><b>{{ stats.pending }} institution(s) waiting for verification.</b> <a class="btn btn-sm btn-light" href="/admin/institutions?status=pending">Review</a></div>{% endif %}
+<div class="stats">
+  <div class="stat"><span>Revenue (paid invoices)</span><b>{{ S.currency }} {{ stats.revenue|money }}</b></div>
+  <div class="stat"><span>Institutions</span><b>{{ stats.institutions }}</b></div>
+  <div class="stat"><span>Tutors / students</span><b>{{ stats.tutors }} / {{ stats.students }}</b></div>
+  <div class="stat"><span>Assessments / attempts</span><b>{{ stats.assessments }} / {{ stats.attempts }}</b></div>
+</div>
+<section class="card">
+  <div class="row between wrap-row"><h2>Latest payments</h2><a href="/admin/invoices">All invoices →</a></div>
+  <div class="table-wrap"><table>
+    <thead><tr><th>When</th><th>Invoice</th><th>Phone</th><th>Amount</th><th>Status</th><th>M-Pesa code</th></tr></thead>
+    <tbody>{% for p in payments %}<tr><td class="small">{{ p.created|local }}</td><td>{{ p.invoice_number }}</td><td>{{ p.phone }}</td><td>{{ S.currency }} {{ p.amount|money }}</td><td><span class="chip {{ p.status }}">{{ p.status }}</span>{% if p.simulated %} <span class="badge badge-grey">simulated</span>{% endif %}</td><td>{{ p.mpesa_receipt or '—' }}</td></tr>
+    {% else %}<tr><td colspan="6" class="empty">No payments yet.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+{% if stats.reviews %}<p><a class="btn btn-outline" href="/admin/uploads">{{ stats.reviews }} document(s) to review →</a></p>{% endif %}
+<p class="small muted">Signed in as {{ admin_email }}.</p>
+{% endblock %}

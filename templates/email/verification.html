@@ -1,0 +1,9 @@
+{% extends "email/base.html" %}
+{% block heading %}{{ institution.name }} is {{ 'verified' if approved else 'not verified yet' }}{% endblock %}
+{% block body %}
+{% if approved %}<p style="margin:0 0 12px">Good news: GEOPRAM has verified <b>{{ institution.name }}</b>. Tutors can now pay for, publish and share quizzes, CATs, RATs and exams.</p>
+{% else %}<p style="margin:0 0 12px">GEOPRAM could not verify <b>{{ institution.name }}</b> yet.</p>{% endif %}
+{% if note %}<p style="margin:0 0 12px;background:#F7F7F7;padding:12px 14px;border-radius:8px">Note from GEOPRAM: {{ note }}</p>{% endif %}
+{% if not approved %}<p style="margin:0 0 12px">You can send another document from the Institution page.</p>{% endif %}
+{% set href = base_url ~ ('/tutor' if approved else '/tutor/institution') %}{% set label = 'Open GEOPRAM LIMS' %}{% include "email/_button.html" %}
+{% endblock %}

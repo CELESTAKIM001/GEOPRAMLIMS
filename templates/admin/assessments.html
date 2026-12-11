@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Assessments{% endblock %}
+{% block content %}
+<h1>All assessments</h1>
+{% include "admin/_nav.html" %}
+<section class="card"><div class="table-wrap"><table>
+  <thead><tr><th>Title</th><th>Institution / tutor</th><th>Questions</th><th>Seats paid / planned</th><th>Analysis</th><th>Attempts</th><th>Status</th></tr></thead>
+  <tbody>{% for a in items %}
+  <tr><td><b>{{ a.title }}</b> <span class="badge badge-dark">{{ a.kind }}</span><br><span class="small muted">{{ a.created|local }}</span></td>
+    <td class="small">{{ a.institution_name }}<br>{{ a.tutor_name }}</td><td>{{ a.questions|length }}</td>
+    <td>{{ a.paid_seats }} / {{ a.plan_seats }}</td><td>{{ 'paid' if a.paid_analysis else ('planned' if a.plan_analysis else '—') }}</td>
+    <td>{{ a.n_attempts }}</td><td><span class="chip {{ 'live' if a.published else ('ready' if a.paid_base else 'draft') }}">{{ 'live' if a.published else ('paid' if a.paid_base else 'draft') }}</span></td></tr>
+  {% else %}<tr><td colspan="7" class="empty">None yet.</td></tr>{% endfor %}</tbody>
+</table></div></section>
+{% endblock %}

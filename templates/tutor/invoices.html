@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Invoices{% endblock %}
+{% block content %}
+<h1>Invoices &amp; receipts</h1>
+<section class="card"><div class="table-wrap"><table>
+  <thead><tr><th>Invoice</th><th>For</th><th>Total</th><th>Status</th><th></th></tr></thead>
+  <tbody>{% for i in items %}
+    <tr><td><b>{{ i.number }}</b><br><span class="small muted">{{ i.created|local }}</span></td><td>{{ i.kind }}: {{ i.assessment_title }}</td><td>{{ i.currency }} {{ i.total|money }}</td>
+      <td><span class="chip {{ i.status }}">{{ i.status }}</span></td>
+      <td class="nowrap"><a href="/tutor/invoices/{{ i._id }}">Invoice</a>{% if i.status == 'paid' %} · <a href="/pay/receipt/{{ i._id }}">Receipt</a>{% elif i.total > 0 %} · <a href="/tutor/invoices/{{ i._id }}#pay">Pay</a>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="5"><div class="empty-art"><img src="/static/img/empty-state.webp" alt=""><p class="muted">No invoices yet.</p></div></td></tr>{% endfor %}</tbody>
+</table></div></section>
+{% endblock %}

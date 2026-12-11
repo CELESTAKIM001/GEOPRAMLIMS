@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}{{ a.title if a else 'New assessment' }}{% endblock %}
+{% block content %}
+{% if a %}{% include "tutor/_tabs.html" %}{% else %}<p class="crumbs"><a href="/tutor">Dashboard</a> / New</p><h1>New quiz / CAT / RAT / exam</h1>{% endif %}
+<form method="post" class="form">
+  <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+  <section class="card">
+    <h2>Details</h2>
+    <div class="grid2">
+      <label class="span2">Title<input name="title" value="{{ a.title if a else '' }}" required placeholder="e.g. CAT 1: Spatial Business Intelligence"></label>
+      <label>Type<select name="kind">{% for k in KINDS %}<option {% if a and a.kind == k %}selected{% endif %}>{{ k }}</option>{% endfor %}</select></label>
+      <label>Unit / course<input name="unit" value="{{ a.unit if a else '' }}" placeholder="e.g. GGI 4202"></label>
+      <label class="span2">Instructions to students<textarea name="instructions" rows="3">{{ a.instructions if a else 'Answer all questions.' }}</textarea></label>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Candidates &amp; billing</h2>
+    <div class="grid2">
+      <label>Number of candidates (students who will sit it)<input type="number" name="plan_seats" min="{{ a.paid_seats if a and a.paid_seats else 1 }}" value="{{ a.plan_seats if a else 30 }}" required></label>
+      <label class="checks" style="margin-top:28px"><span style="display:flex;gap:10px"><input type="checkbox" name="plan_analysis" {% if a and a.plan_analysis %}checked{% endif %} {% if a and a.paid_analysis %}disabled checked{% endif %}> Add results analysis (grades, pass rate, question difficulty)</span></label>
+    </div>
+    {% if a and q and q.lines %}<p class="small">Amount still to pay at current GEOPRAM rates: <b>{{ q.currency }} {{ q.total|money }}</b>. <a href="/tutor/assessments/{{ a._id }}/billing">Billing →</a></p>{% endif %}
+    {% if a and a.paid_seats %}<p class="small muted">{{ a.paid_seats }} candidates already paid. You can add more; you can't go below that.</p>{% endif %}
+  </section>
+
+  <section class="card">
+    <h2>Timing &amp; marking</h2>
+    <div class="grid2">
+      <label>Opens<input type="datetime-local" name="open_at" value="{{ a.open_at|dtinput if a else '' }}"></label>
+      <label>Closes<input type="datetime-local" name="close_at" value="{{ a.close_at|dtinput if a else '' }}"></label>
+      <label>Time limit (minutes, 0 = none)<input type="number" name="time_limit" min="0" value="{{ a.time_limit if a else 30 }}"></label>
+      <label>Attempts allowed<input type="number" name="max_attempts" min="1" value="{{ a.max_attempts if a else 1 }}"></label>
+      <label>Pass mark (%)<input type="number" name="pass_mark" min="0" max="100" value="{{ a.pass_mark if a else 50 }}"></label>
+    </div>
+    <div class="checks">
+      <label><input type="checkbox" name="shuffle_questions" {% if not a or a.shuffle_questions %}checked{% endif %}> Shuffle questions for each student</label>
+      <label><input type="checkbox" name="shuffle_choices" {% if not a or a.shuffle_choices %}checked{% endif %}> Shuffle choices</label>
+      <label><input type="checkbox" name="show_score" {% if not a or a.show_score %}checked{% endif %}> Show the score after submitting</label>
+      <label><input type="checkbox" name="show_answers" {% if a and a.show_answers %}checked{% endif %}> Show correct answers after the closing time</label>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Who can sit it</h2>
+    <div class="radios">{% for key, label in ACCESS_MODES.items() %}<label><input type="radio" name="access_mode" value="{{ key }}" {% if (a and a.access_mode == key) or (not a and key == 'code') %}checked{% endif %}> {{ label }}</label>{% endfor %}</div>
+    <div class="grid2">
+      <label>Access code (blank = make one for me)<input name="access_code" value="{{ a.access_code if a else '' }}" placeholder="e.g. GIS2026"></label>
+      <label>Email domain<input name="email_domain" value="{{ a.email_domain if a and a.email_domain else '' }}" placeholder="students.dkut.ac.ke"></label>
+      <label class="span2">Allowed list: one email, name or reg. no. per line
+        <textarea name="allowed" rows="4" placeholder="jane@example.com&#10;E032-01-0001/2023">{{ (a.allowed or [])|join('\n') if a else '' }}</textarea></label>
+    </div>
+    <div class="checks"><label><input type="checkbox" name="verify_email" {% if a and a.verify_email %}checked{% endif %}> Students must confirm their email with a 6-digit code before starting (email options)</label></div>
+  </section>
+
+  <section class="card">
+    <h2>Anti-cheating</h2>
+    <label>Auto-submit after this many violations (0 = only record)<input type="number" name="max_violations" min="0" value="{{ a.max_violations if a else 3 }}" class="w-sm"></label>
+    <div class="checks">
+      <label><input type="checkbox" name="require_fullscreen" {% if not a or a.require_fullscreen %}checked{% endif %}> Require full screen on laptops</label>
+      <label><input type="checkbox" name="require_seb" {% if a and a.require_seb %}checked{% endif %}> Require Safe Exam Browser (lab laptops)</label>
+    </div>
+    <p class="small muted">Always on: no copy, paste, right-click or printing; switching apps hides the questions and is recorded; the student's name is watermarked on every screen.</p>
+  </section>
+  <div class="row gap wrap-row"><button class="btn" type="submit">{{ 'Save settings' if a else 'Save and add questions' }}</button></div>
+</form>
+{% if a %}<form method="post" action="/tutor/assessments/{{ a._id }}/delete" class="right" data-confirm="Delete this assessment?"><input type="hidden" name="_csrf" value="{{ csrf_token }}"><button class="link-btn danger" type="submit">Delete assessment</button></form>{% endif %}
+{% endblock %}

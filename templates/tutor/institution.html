@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Institution{% endblock %}
+{% block content %}
+<h1>{{ inst.name }}</h1>
+<div class="grid2">
+  <section class="card">
+    <h2>Status</h2>
+    <p><span class="chip {{ inst.status }}">{{ inst.status }}</span>{% if inst.review_note %} <span class="small">{{ inst.review_note }}</span>{% endif %}</p>
+    <table class="kv small">
+      <tr><th>Institution code</th><td><code class="big" id="icode">{{ inst.code }}</code> <button class="link-btn" type="button" data-copy="#icode">Copy</button></td></tr>
+      <tr><th>Type</th><td>{{ inst.type or '—' }}</td></tr><tr><th>County</th><td>{{ inst.county or '—' }}</td></tr>
+    </table>
+    <p class="small muted">Other tutors join your institution by registering with this code.</p>
+  </section>
+  <section class="card">
+    <h2>Verification document</h2>
+    <p class="small muted">Authorisation letter, staff ID, or registration certificate. It is emailed to GEOPRAM for review and <b>not stored</b> on the website.</p>
+    <form method="post" enctype="multipart/form-data" class="form">
+      <input type="hidden" name="_csrf" value="{{ csrf_token }}"><input type="hidden" name="action" value="document">
+      <label class="file-drop">Choose a file (PDF, image or Word, max {{ '%g'|format(config.GP.MAX_UPLOAD_MB) }} MB)
+        <input type="file" name="document" required accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" data-max-mb="{{ config.GP.MAX_UPLOAD_MB }}"><span class="fname small"></span></label>
+      <label>Note (optional)<input name="note" placeholder="e.g. Letter from the Principal"></label>
+      <button class="btn" type="submit">Email to GEOPRAM</button>
+    </form>
+    {% if docs %}<ul class="list small">{% for d in docs %}<li class="row between"><span>{{ d.filename }} · {{ d.created|local }}</span><span class="chip {{ d.status }}">{{ d.status }}</span></li>{% endfor %}</ul>{% endif %}
+  </section>
+</div>
+<section class="card">
+  <h2>Tutors ({{ members|length }})</h2>
+  <ul class="list">{% for m in members %}<li class="row between wrap-row"><span>{{ m.name }} <span class="muted small">{{ m.email }}</span></span><span class="small">{{ 'Owner' if m.inst_role == 'owner' else 'Tutor' }}{% if not m.email_verified %} · invited{% endif %}</span></li>{% endfor %}</ul>
+  {% if me.inst_role == 'owner' %}
+  <form method="post" class="row gap wrap-row">
+    <input type="hidden" name="_csrf" value="{{ csrf_token }}"><input type="hidden" name="action" value="invite">
+    <input name="name" placeholder="Tutor's full name" required class="grow" aria-label="Tutor name">
+    <input type="email" name="email" placeholder="Tutor's email" required class="grow" aria-label="Tutor email">
+    <button class="btn btn-outline" type="submit">Invite tutor</button>
+  </form>{% endif %}
+</section>
+{% endblock %}

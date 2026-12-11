@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Documents{% endblock %}
+{% block content %}
+<h1>Documents log</h1>
+{% include "admin/_nav.html" %}
+<p class="muted">Files are not stored. This log shows what was emailed, to whom, and lets you mark documents that need verification as viable or not.</p>
+<section class="card"><div class="table-wrap"><table>
+  <thead><tr><th>When</th><th>Purpose</th><th>File</th><th>From</th><th>Sent to</th><th>Status</th><th></th></tr></thead>
+  <tbody>
+  {% for d in items %}
+  <tr><td class="small">{{ d.created|local }}</td><td>{{ d.purpose }}{% if d.note %}<br><span class="small muted">{{ d.note }}</span>{% endif %}</td>
+    <td>{{ d.filename }}<br><span class="small muted">{{ (d.size/1024)|round|int }} KB</span></td>
+    <td class="small">{{ d.from_name }}<br>{{ d.from_email }}</td>
+    <td class="small">{{ d.to }}{% if d.cc %}<br>cc {{ d.cc|join(', ') }}{% endif %}{% if not d.emailed %}<br><b style="color:var(--red)">NOT SENT: {{ d.error }}</b>{% endif %}</td>
+    <td><span class="chip {{ d.status }}">{{ d.status }}</span></td>
+    <td class="nowrap">{% if d.status in ('pending','approved','rejected') %}
+      <form method="post" action="/admin/uploads/{{ d._id }}/approved" class="inline"><input type="hidden" name="_csrf" value="{{ csrf_token }}"><button class="link-btn" type="submit">Viable</button></form>
+      <form method="post" action="/admin/uploads/{{ d._id }}/rejected" class="inline"><input type="hidden" name="_csrf" value="{{ csrf_token }}"><button class="link-btn danger" type="submit">Not viable</button></form>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="7" class="empty">No documents yet.</td></tr>{% endfor %}
+  </tbody>
+</table></div></section>
+{% endblock %}

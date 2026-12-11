@@ -1,0 +1,5 @@
+Flask>=3.0
+pymongo[srv]>=4.6
+requests>=2.31
+qrcode>=7.4
+pyzipper>=0.3.6

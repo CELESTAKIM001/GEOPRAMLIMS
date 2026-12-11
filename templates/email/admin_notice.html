@@ -1,0 +1,8 @@
+{% extends "email/base.html" %}
+{% block heading %}{{ heading }}{% endblock %}
+{% block body %}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px">
+{% for k, v in lines %}<tr><td style="padding:6px 10px 6px 0;color:#777777;white-space:nowrap;vertical-align:top">{{ k }}</td><td style="padding:6px 0">{{ v }}</td></tr>{% endfor %}
+</table>
+{% if action_url %}{% set href = action_url %}{% set label = action %}{% include "email/_button.html" %}{% endif %}
+{% endblock %}

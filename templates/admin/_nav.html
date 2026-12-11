@@ -1,0 +1,11 @@
+{% set ep = request.endpoint %}
+<nav class="subnav" aria-label="Admin">
+  <a href="/admin" class="{{ 'on' if ep == 'admin.home' }}">Overview</a>
+  <a href="/admin/institutions" class="{{ 'on' if ep == 'admin.institutions' }}">Institutions</a>
+  <a href="/admin/uploads" class="{{ 'on' if ep == 'admin.uploads' }}">Documents</a>
+  <a href="/admin/invoices" class="{{ 'on' if ep == 'admin.invoices' }}">Invoices &amp; payments</a>
+  <a href="/admin/assessments" class="{{ 'on' if ep == 'admin.assessments' }}">Assessments</a>
+  <a href="/admin/users" class="{{ 'on' if ep == 'admin.users' }}">Users</a>
+  <a href="/admin/backups" class="{{ 'on' if ep == 'admin.backups' }}">Backups</a>
+  <a href="/admin/settings" class="{{ 'on' if ep == 'admin.settings_page' }}">GEOPRAM settings</a>
+</nav>

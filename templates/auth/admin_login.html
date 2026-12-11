@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Admin{% endblock %}
+{% block content %}
+<div class="card narrow">
+  <h1>GEOPRAM admin</h1>
+  <p class="muted">A sign-in code will be emailed to admin addresses only.</p>
+  <form method="post" class="form">
+    <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+    <input type="hidden" name="step" value="email">
+    <label>Admin email<input type="email" name="email" required autofocus></label>
+    <button class="btn btn-block" type="submit">Email me a code</button>
+  </form>
+</div>
+{% endblock %}

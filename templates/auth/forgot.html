@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}Forgot password{% endblock %}
+{% block content %}
+<div class="card narrow">
+  <h1>Forgot your password?</h1>
+  <p class="muted">We'll email you a 6-digit code to set a new one.</p>
+  <form method="post" class="form">
+    <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+    <label>Email<input type="email" name="email" required autofocus></label>
+    <button class="btn btn-block" type="submit">Send code</button>
+  </form>
+</div>
+{% endblock %}

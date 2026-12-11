@@ -1,0 +1,18 @@
+<p class="crumbs"><a href="/tutor">Dashboard</a> / {{ a.title }}</p>
+<div class="row between wrap-row">
+  <h1>{{ a.title }} <span class="badge badge-dark">{{ a.kind }}</span></h1>
+  <form method="post" action="/tutor/assessments/{{ a._id }}/publish">
+    <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+    <span class="chip {{ 'live' if a.published else ('ready' if a.paid_base else 'unpaid') }}">{{ 'Live' if a.published else ('Paid, not live' if a.paid_base else 'Needs payment') }}</span>
+    <button class="btn btn-sm" type="submit">{{ 'Unpublish' if a.published else 'Publish' }}</button>
+  </form>
+</div>
+{% set ep = request.endpoint %}
+<nav class="tabs" aria-label="Assessment">
+  <a href="/tutor/assessments/{{ a._id }}" class="{{ 'on' if ep == 'tutor.assessment_edit' }}">Settings</a>
+  <a href="/tutor/assessments/{{ a._id }}/questions" class="{{ 'on' if ep == 'tutor.questions' }}">Questions ({{ a.questions|length }})</a>
+  <a href="/tutor/assessments/{{ a._id }}/billing" class="{{ 'on' if ep == 'tutor.billing' }}">Billing</a>
+  <a href="/tutor/assessments/{{ a._id }}/share" class="{{ 'on' if ep == 'tutor.share' }}">Link &amp; QR</a>
+  <a href="/tutor/assessments/{{ a._id }}/results" class="{{ 'on' if ep in ('tutor.results','tutor.attempt') }}">Results</a>
+  <a href="/tutor/assessments/{{ a._id }}/analysis" class="{{ 'on' if ep == 'tutor.analysis' }}">Analysis{% if not a.paid_analysis %} <span class="small">(add-on)</span>{% endif %}</a>
+</nav>

@@ -1,0 +1,12 @@
+{% extends "email/base.html" %}
+{% block preheader %}Your code is {{ code }}. It expires in {{ minutes }} minutes.{% endblock %}
+{% block heading %}{{ heading }}{% endblock %}
+{% block body %}
+<p style="margin:0 0 12px">Hello{% if name %} {{ name.split(' ')[0] }}{% endif %},</p>
+<p style="margin:0 0 6px">Use this code to {{ {'register':'confirm your email','reset':'reset your password','admin':'sign in to the GEOPRAM admin console','candidate':'confirm your email and start your assessment'}.get(purpose, 'continue') }}:</p>
+<table role="presentation" cellpadding="0" cellspacing="0" style="margin:18px 0"><tr>
+{% for d in code %}<td style="width:44px;height:54px;border:2px solid #111111;border-radius:8px;text-align:center;font-size:28px;font-weight:bold;font-family:'Courier New',monospace;color:#111111">{{ d }}</td><td style="width:6px"></td>{% endfor %}
+</tr></table>
+<p style="margin:0 0 12px">It expires in <b>{{ minutes }} minutes</b>. Never share it with anyone; GEOPRAM staff will never ask for it.</p>
+<p style="margin:0;color:#777777;font-size:13px">Didn't ask for this? You can ignore this email.</p>
+{% endblock %}

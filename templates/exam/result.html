@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Submitted · {{ a.title }}{% endblock %}
+{% block body_class %}protected{% endblock %}
+{% block body_attrs %}data-watermark="{{ t.name }} · {{ t.reg or t.email or '' }}"{% endblock %}
+{% block content %}
+<div class="card narrow center">
+  <div class="pay-ic {{ 'failed' if t.reason == 'violations' else 'success' }}" aria-hidden="true">{% if t.reason == 'violations' %}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M7 7l10 10M17 7L7 17"/></svg>{% else %}<svg class="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>{% endif %}</div>
+  <p class="eyebrow">{{ a.kind }} · submitted</p>
+  <h1>{{ a.title }}</h1>
+  <table class="kv" style="text-align:left">
+    <tr><th>Status</th><td>Finished{% if t.reason != 'submitted' %} ({{ t.reason }}){% endif %}</td></tr>
+    <tr><th>Started</th><td>{{ t.started|local }}</td></tr><tr><th>Completed</th><td>{{ t.submitted|local }}</td></tr>
+    <tr><th>Duration</th><td>{{ ((t.submitted - t.started).total_seconds())|mmss }}</td></tr>
+    {% if a.show_score %}<tr><th>Grade</th><td><b>{{ t.score|round(2) }}</b> out of {{ t.max_score|round(2) }}</td></tr>{% endif %}
+  </table>
+  {% if t.reason == 'violations' %}<div class="flash flash-error">Submitted automatically after repeated rule violations. Your tutor can see the log.</div>{% endif %}
+  {% if a.show_answers and not closed %}<p class="muted small">Correct answers will show here after {{ a.close_at|local }}.</p>{% endif %}
+</div>
+{% for r in review %}
+<section class="qbox"><div class="qinfo">Question <b>{{ loop.index }}</b><span>{{ 'Correct' if r.right and r.chosen == r.right.id else 'Incorrect' }}</span></div>
+  <div class="qbody"><p class="qtext">{{ r.q.text }}</p>
+    <ol class="choices" type="a">{% for c in r.q.choices %}<li class="{{ 'correct' if c.correct }} {{ 'chosen-wrong' if r.chosen == c.id and not c.correct }}">{{ c.text }}</li>{% endfor %}</ol>
+    {% if r.right %}<div class="answer-note">The correct answer is: {{ r.right.text }}</div>{% endif %}</div></section>
+{% endfor %}
+{% endblock %}
+{% block scripts %}<script src="/static/js/protect.js"></script>{% endblock %}

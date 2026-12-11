@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}{{ t.name }}{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="/tutor/assessments/{{ a._id }}/results">{{ a.title }} results</a> / {{ t.name }}</p>
+<h1>{{ t.name }}</h1>
+<div class="grid2">
+  <section class="card"><table class="kv">
+    <tr><th>Reg. no.</th><td>{{ t.reg or '—' }}</td></tr><tr><th>Email</th><td>{{ t.email or '—' }}</td></tr>
+    <tr><th>Started</th><td>{{ t.started|local }}</td></tr><tr><th>Completed</th><td>{{ t.submitted|local }} ({{ t.reason or 'in progress' }})</td></tr>
+    <tr><th>Grade</th><td>{% if t.submitted %}<b>{{ t.score|round(2) }}</b> out of {{ t.max_score|round(1) }}{% else %}—{% endif %}</td></tr>
+    <tr><th>Device</th><td class="small">{{ t.ua }}<br>{{ t.ip }}</td></tr>
+  </table></section>
+  <section class="card"><h2>Violations ({{ t.violations }})</h2>
+    <ul class="list">{% for v in t.logs %}<li class="row between"><span>{{ v.kind }}</span><span class="muted small">{{ v.at|local('%H:%M:%S') }}</span></li>{% else %}<li class="empty">None recorded.</li>{% endfor %}</ul></section>
+</div>
+<section class="card"><h2>Answers</h2>
+  {% for q in a.questions %}{% set chosen = (t.answers or {}).get(q.id) %}{% set right = (q.choices|selectattr('correct')|first) %}
+  <div class="qbox"><div class="qinfo">Question <b>{{ loop.index }}</b><span>{% if right and chosen == right.id %}Correct{% elif chosen %}Incorrect{% else %}Not answered{% endif %}</span></div>
+    <div class="qbody"><p class="qtext">{{ q.text }}</p>
+      <ol class="choices" type="a">{% for c in q.choices %}<li class="{{ 'correct' if c.correct }} {{ 'chosen-wrong' if chosen == c.id and not c.correct }}">{{ c.text }}{% if chosen == c.id %} <b>← chosen</b>{% endif %}</li>{% endfor %}</ol></div></div>
+  {% endfor %}
+</section>
+{% endblock %}

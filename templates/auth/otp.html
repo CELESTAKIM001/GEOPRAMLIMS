@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}{{ heading }}{% endblock %}
+{% block body_class %}{{ 'protected' if protected }}{% endblock %}
+{% block content %}
+<div class="card narrow center">
+  <div class="pay-ic" style="background:var(--red-tint);color:var(--red);margin-top:6px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg></div>
+  <h1>{{ heading }}</h1>
+  <p>Enter the 6-digit code we sent to<br><b>{{ email }}</b></p>
+  <form method="post" action="{{ action }}" class="form" data-noload>
+    <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+    {% for k, v in (hidden or {}).items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+    <div data-otp>
+      <input type="hidden" name="code">
+      <div class="otp" role="group" aria-label="6-digit code">
+        {% for i in range(6) %}<input inputmode="numeric" autocomplete="{{ 'one-time-code' if i == 0 else 'off' }}" maxlength="1" aria-label="Digit {{ i + 1 }}">{% endfor %}
+      </div>
+    </div>
+    {% if with_password %}
+      <label style="text-align:left">New password (8+ characters)<span class="pwrap"><input type="password" name="password" minlength="8" required autocomplete="new-password"><button type="button" data-toggle-pw>Show</button></span></label>
+    {% endif %}
+    <button class="btn btn-block" type="submit">Confirm</button>
+  </form>
+  <p class="otp-meta">Didn't get it? Check spam, or <button type="button" class="link-btn" data-resend="{{ resend }}">Send a new code</button></p>
+  <p class="small muted">The code expires in {{ config.GP.OTP_TTL_MINUTES }} minutes.</p>
+</div>
+{% endblock %}

@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Share · {{ a.title }}{% endblock %}
+{% block content %}
+{% include "tutor/_tabs.html" %}
+{% if not a.paid_base %}<div class="banner warn"><div class="grow">Pay for this assessment before publishing it.</div><a class="btn btn-sm" href="/tutor/assessments/{{ a._id }}/billing">Billing</a></div>
+{% elif not a.published %}<div class="banner warn"><div class="grow">Paid but not live. Students who open the link see that it is closed.</div>
+  <form method="post" action="/tutor/assessments/{{ a._id }}/publish"><input type="hidden" name="_csrf" value="{{ csrf_token }}"><button class="btn btn-sm" type="submit">Publish now</button></form></div>{% endif %}
+<div class="grid2">
+  <section class="card center">
+    <h2>QR code</h2>
+    <img src="/tutor/assessments/{{ a._id }}/qr.svg" alt="QR code for {{ a.title }}" class="qr">
+    <div class="row gap center-row wrap-row no-print"><a class="btn" href="/tutor/assessments/{{ a._id }}/qr.svg?dl=1">Download QR</a><button class="btn btn-outline" type="button" onclick="window.print()">Print</button></div>
+  </section>
+  <section class="card">
+    <h2>Link for students</h2>
+    <div class="copybox"><input id="link" value="{{ link }}" readonly aria-label="Assessment link"><button class="btn" type="button" data-copy="#link">Copy</button></div>
+    <a class="btn btn-outline btn-block mt" href="https://wa.me/?text={{ (a.kind ~ ': ' ~ a.title ~ ' ' ~ link)|urlencode }}" target="_blank" rel="noopener">Share on WhatsApp</a>
+    <h3 class="mt">How students get in</h3>
+    <p><b>{{ ACCESS_MODES[a.access_mode] }}</b>{% if a.verify_email %} + email code{% endif %}</p>
+    {% if a.access_mode == 'code' %}<p>Access code: <code class="big">{{ a.access_code }}</code></p>{% endif %}
+    {% if a.access_mode == 'email_domain' %}<p>Domain: <code>@{{ a.email_domain }}</code></p>{% endif %}
+    {% if a.access_mode in ('email_list','name_list') %}<p>{{ (a.allowed or [])|length }} on the allowed list.</p>{% endif %}
+    <table class="kv small">
+      <tr><th>Opens</th><td>{{ a.open_at|local }}</td></tr><tr><th>Closes</th><td>{{ a.close_at|local }}</td></tr>
+      <tr><th>Candidates</th><td>{{ used }} of {{ a.paid_seats or 0 }} paid places used</td></tr>
+    </table>
+    <form method="post" action="/tutor/assessments/{{ a._id }}/newlink" data-confirm="Make a new link? The old link and QR code will stop working."><input type="hidden" name="_csrf" value="{{ csrf_token }}"><button class="link-btn danger" type="submit">Make a new link (cancels the old one)</button></form>
+  </section>
+</div>
+{% endblock %}

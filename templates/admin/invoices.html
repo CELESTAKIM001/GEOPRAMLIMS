@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Invoices{% endblock %}
+{% block content %}
+<h1>Invoices &amp; payments</h1>
+{% include "admin/_nav.html" %}
+<p class="row gap wrap-row">{% for s, l in [('', 'All'), ('unpaid','Unpaid'), ('paid','Paid')] %}<a class="btn btn-sm {{ '' if status == s else 'btn-outline' }}" href="?status={{ s }}">{{ l }}</a>{% endfor %}</p>
+<section class="card"><div class="table-wrap"><table>
+  <thead><tr><th>Invoice</th><th>Bill to</th><th>For</th><th>Total</th><th>Status</th><th>Receipt</th><th></th></tr></thead>
+  <tbody>{% for i in invoices %}
+  <tr><td><b>{{ i.number }}</b><br><span class="small muted">{{ i.created|local }}</span></td>
+    <td class="small">{{ i.bill_to.name }}<br>{{ i.bill_to.email }}<br>{{ i.bill_to.institution }}</td>
+    <td class="small">{{ i.kind }}: {{ i.assessment_title }}</td>
+    <td>{{ i.currency }} {{ i.total|money }}</td>
+    <td><span class="chip {{ i.status }}">{{ i.status }}</span>{% if i.method %}<br><span class="small muted">{{ i.method }}</span>{% endif %}</td>
+    <td class="small">{{ i.receipt_number or '—' }}{% if i.mpesa_receipt %}<br>{{ i.mpesa_receipt }}{% endif %}</td>
+    <td>{% if i.status == 'unpaid' and i.total > 0 %}
+      <form method="post" action="/admin/invoices/{{ i._id }}/manual" class="row gap" data-confirm="Mark {{ i.number }} as paid and email the receipt?"><input type="hidden" name="_csrf" value="{{ csrf_token }}"><input name="reference" placeholder="Payment ref." class="w-sm" aria-label="Payment reference" required><button class="btn btn-sm btn-outline" type="submit">Mark paid</button></form>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="7" class="empty">No invoices.</td></tr>{% endfor %}</tbody>
+</table></div></section>
+<section class="card">
+  <h2>M-Pesa requests</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>When</th><th>Invoice</th><th>Phone</th><th>Amount</th><th>Status</th><th>Message</th><th>M-Pesa code</th></tr></thead>
+    <tbody>{% for p in payments %}<tr><td class="small">{{ p.created|local }}</td><td>{{ p.invoice_number }}</td><td>{{ p.phone }}</td><td>{{ p.amount|money }}</td><td><span class="chip {{ p.status }}">{{ p.status }}</span>{% if p.simulated %} <span class="badge badge-grey">simulated</span>{% endif %}</td><td class="small">{{ p.message }}</td><td>{{ p.mpesa_receipt or '—' }}</td></tr>
+    {% else %}<tr><td colspan="7" class="empty">None yet.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+{% endblock %}

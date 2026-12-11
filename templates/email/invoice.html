@@ -1,0 +1,10 @@
+{% extends "email/base.html" %}
+{% block preheader %}Invoice {{ inv.number }}: {{ inv.currency }} {{ inv.total|money }}. Pay by M-Pesa.{% endblock %}
+{% block heading %}Invoice {{ inv.number }}{% endblock %}
+{% block body %}
+<p style="margin:0 0 12px">Hello {{ inv.bill_to.name.split(' ')[0] }},</p>
+<p style="margin:0 0 6px">Here is the invoice for <b>{{ inv.kind }}: {{ inv.assessment_title }}</b>, calculated from your settings and the GEOPRAM rates.</p>
+{% include "email/_lines.html" %}
+{% set href = pay_url ~ '#pay' %}{% set label = 'Pay with M-Pesa' %}{% include "email/_button.html" %}
+<p style="margin:0;color:#777777;font-size:13px">Your receipt is emailed as soon as the payment is confirmed.</p>
+{% endblock %}

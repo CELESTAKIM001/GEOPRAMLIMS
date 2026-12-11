@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Invoice {{ inv.number }}{% endblock %}
+{% block content %}
+<p class="crumbs no-print"><a href="/tutor/invoices">Invoices</a> / {{ inv.number }}</p>
+<div class="doc-sheet">
+  {% set doc_title = 'INVOICE' %}{% set doc_no = inv.number %}{% set doc_date = inv.created %}{% include "tutor/_dochead.html" %}
+  <div class="grid2">
+    <div><p class="small muted" style="margin:0">Bill to</p><p style="margin-top:2px"><b>{{ inv.bill_to.name }}</b><br>{{ inv.bill_to.institution }}<br>{{ inv.bill_to.email }}{% if inv.bill_to.phone %}<br>{{ inv.bill_to.phone }}{% endif %}</p></div>
+    <div class="right"><p class="small muted" style="margin:0">For</p><p style="margin-top:2px"><b>{{ inv.kind }}</b>: {{ inv.assessment_title }}</p>
+      {% if inv.status == 'paid' %}<span class="stamp">PAID</span>{% else %}<span class="chip unpaid">Unpaid</span>{% endif %}</div>
+  </div>
+  {% set d = inv %}{% include "tutor/_lines.html" %}
+  {% if inv.status == 'unpaid' %}
+    <div class="row gap wrap-row mt no-print">
+      <button class="btn" type="button" data-pay-open>Pay {{ inv.currency }} {{ inv.total|money }} with M-Pesa</button>
+      <button class="btn btn-outline" type="button" onclick="window.print()">Print / save PDF</button>
+    </div>
+    <p class="small muted mt">M-Pesa Buy Goods till {{ config.GP.MPESA_TILL_NUMBER or '—' }}. Your receipt is emailed as soon as payment is confirmed.</p>
+  {% else %}
+    <div class="row gap wrap-row mt no-print"><a class="btn" href="/pay/receipt/{{ inv._id }}">View receipt</a><button class="btn btn-outline" type="button" onclick="window.print()">Print</button></div>
+  {% endif %}
+</div>
+{% if inv.status == 'unpaid' %}{% include "tutor/_paymodal.html" %}{% endif %}
+{% endblock %}
+{% block scripts %}<script src="/static/js/pay.js?v=3"></script>{% endblock %}

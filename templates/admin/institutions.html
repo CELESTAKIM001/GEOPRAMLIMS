@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Institutions{% endblock %}
+{% block content %}
+<h1>Institutions</h1>
+{% include "admin/_nav.html" %}
+<p class="row gap wrap-row">{% for s, l in [('', 'All'), ('pending','Pending'), ('verified','Verified'), ('rejected','Rejected')] %}<a class="btn btn-sm {{ '' if status == s else 'btn-outline' }}" href="?status={{ s }}">{{ l }}</a>{% endfor %}</p>
+{% for i in items %}
+<section class="card">
+  <div class="row between wrap-row">
+    <div><h2 style="margin:0">{{ i.name }}</h2><span class="muted small">{{ i.type }}{% if i.county %} · {{ i.county }}{% endif %} · code <code>{{ i.code }}</code> · {{ i.tutors }} tutor(s) · registered {{ i.created|local }}</span></div>
+    <span class="chip {{ i.status }}">{{ i.status }}</span>
+  </div>
+  <p class="small">Owner: {% if i.owner %}{{ i.owner.name }} · <a href="mailto:{{ i.owner.email }}">{{ i.owner.email }}</a> · {{ i.owner.phone }} · email {{ 'confirmed' if i.owner.email_verified else 'NOT confirmed' }}{% else %}—{% endif %}</p>
+  {% if i.docs %}<p class="small"><b>Documents sent to {{ i.docs[0].to }}:</b> {% for d in i.docs %}{{ d.filename }} ({{ d.created|local }}, <span class="chip {{ d.status }}">{{ d.status }}</span>){% if not loop.last %}; {% endif %}{% endfor %}. Open them in that mailbox.</p>
+  {% else %}<p class="small muted">No verification document yet.</p>{% endif %}
+  {% if i.review_note %}<p class="small">Last note: {{ i.review_note }}</p>{% endif %}
+  <form method="post" action="/admin/institutions/{{ i._id }}/verify" class="row gap wrap-row">
+    <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+    <input name="note" placeholder="Note to the institution (optional)" class="grow" aria-label="Note">
+    <button class="btn btn-sm" type="submit">Verify</button>
+    <button class="btn btn-sm btn-outline" type="submit" formaction="/admin/institutions/{{ i._id }}/reject">Reject</button>
+  </form>
+</section>
+{% else %}<div class="card empty-art"><img src="/static/img/empty-state.webp" alt=""><p class="muted">No institutions here.</p></div>{% endfor %}
+{% endblock %}

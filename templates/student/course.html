@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}{{ c.title }}{% endblock %}
+{% block body_class %}protected{% endblock %}
+{% block body_attrs %}data-watermark="{{ me.name }} · {{ me.reg_no or me.email }}"{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="/learn">My courses</a> / {{ c.title }}</p>
+{% if preview %}<div class="banner warn">Tutor preview: this is what enrolled students see.</div>{% endif %}
+<h1>{{ c.title }}</h1>
+{% if c.description %}<p class="lead" style="white-space:pre-line">{{ c.description }}</p>{% endif %}
+<div class="grid2">
+  <section class="card">
+    <h2>Materials</h2>
+    {% for l in c.links %}
+      <a class="drive-link" href="{{ l.url }}" target="_blank" rel="noopener"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></span>
+        <span class="grow"><b>{{ l.title }}</b><br><span class="small muted">{{ l.note or 'Opens in Google Drive' }}</span></span></a>
+    {% else %}<p class="empty">Your tutor has not added materials yet.</p>{% endfor %}
+    <p class="small muted">If Google asks for access, sign in with the email your tutor enrolled you with.</p>
+  </section>
+  <section class="card">
+    <h2>Send a document to your tutor</h2>
+    <form method="post" enctype="multipart/form-data" class="form">
+      <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+      <label class="file-drop">Assignment, report or form (max {{ '%g'|format(config.GP.MAX_UPLOAD_MB) }} MB)
+        <input type="file" name="document" required data-max-mb="{{ config.GP.MAX_UPLOAD_MB }}"><span class="fname small"></span></label>
+      <label>Message (optional)<input name="note" placeholder="e.g. Assignment 2, group 4"></label>
+      <button class="btn" type="submit">Send by email</button>
+    </form>
+    <p class="small muted">The file goes straight to your tutor's email and is not stored here. Keep your own copy.</p>
+    {% if mine %}<h3 class="mt">Sent</h3><ul class="list small">{% for d in mine %}<li>{{ d.filename }} · {{ d.created|local }}{% if not d.emailed %} · <b style="color:var(--red)">not delivered</b>{% endif %}</li>{% endfor %}</ul>{% endif %}
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}<script src="/static/js/protect.js"></script>{% endblock %}

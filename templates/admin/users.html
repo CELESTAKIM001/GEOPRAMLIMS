@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Users{% endblock %}
+{% block content %}
+<h1>Users</h1>
+{% include "admin/_nav.html" %}
+<form method="get" class="row gap wrap-row">
+  <input name="q" value="{{ request.args.get('q','') }}" placeholder="Search name, email, reg. no., institution" class="grow" aria-label="Search">
+  <select name="role" aria-label="Role"><option value="">All</option><option value="tutor" {% if request.args.get('role')=='tutor' %}selected{% endif %}>Tutors</option><option value="student" {% if request.args.get('role')=='student' %}selected{% endif %}>Students</option></select>
+  <button class="btn btn-outline" type="submit">Filter</button>
+</form>
+<section class="card"><div class="table-wrap"><table>
+  <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Institution</th><th>Email</th><th>Status</th><th></th></tr></thead>
+  <tbody>{% for u in users %}
+  <tr><td>{{ u.name }}{% if u.reg_no %}<br><span class="small muted">{{ u.reg_no }}</span>{% endif %}</td><td>{{ u.email }}</td><td>{{ u.role }}{% if u.inst_role == 'owner' %} (owner){% endif %}</td><td>{{ u.institution_name or '—' }}</td>
+    <td>{{ 'confirmed' if u.email_verified else 'not confirmed' }}</td><td><span class="chip {{ 'verified' if u.status != 'disabled' else 'rejected' }}">{{ u.status or 'active' }}</span></td>
+    <td class="nowrap"><form method="post" action="/admin/users/{{ u._id }}/reset" class="inline" data-confirm="Email a new temporary password to {{ u.email }}?"><input type="hidden" name="_csrf" value="{{ csrf_token }}"><button class="link-btn" type="submit">Reset password</button></form>
+      <form method="post" action="/admin/users/{{ u._id }}/toggle" class="inline"><input type="hidden" name="_csrf" value="{{ csrf_token }}"><button class="link-btn" type="submit">{{ 'Enable' if u.status == 'disabled' else 'Disable' }}</button></form></td></tr>
+  {% else %}<tr><td colspan="7" class="empty">No users.</td></tr>{% endfor %}</tbody>
+</table></div></section>
+{% endblock %}

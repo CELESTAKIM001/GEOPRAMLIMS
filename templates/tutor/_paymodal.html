@@ -1,0 +1,23 @@
+<div class="modal" id="payModal" hidden role="dialog" aria-modal="true" aria-labelledby="payTitle"
+     data-start-url="/pay/invoice/{{ inv._id }}/stk" data-status-url="/pay/status/PID" data-currency="{{ inv.currency }}">
+  <div class="sheet">
+    <div class="pay-ic" aria-hidden="true"></div>
+    <h2 id="payTitle">Pay with M-Pesa</h2>
+    <div class="amt">{{ inv.currency }} {{ inv.total|money }}</div>
+    <p class="small muted">Invoice {{ inv.number }}</p>
+    <div class="ptrack" aria-hidden="true"><div class="fill"></div>
+      <div class="pt"><i>1</i>Request</div><div class="pt"><i>2</i>Enter PIN</div><div class="pt"><i>3</i>Confirming</div><div class="pt"><i>✓</i>Done</div>
+    </div>
+    <p id="payText" aria-live="polite"></p>
+    <div class="timebar" hidden><span></span></div>
+    <form id="payForm" class="form" style="text-align:left">
+      <label>M-Pesa number
+        <span class="phone-in"><span>+254</span><input type="tel" name="phone" value="{{ me.phone[3:] if me.phone and me.phone.startswith('254') else '' }}" placeholder="712 345 678" inputmode="tel" required autocomplete="tel"></span>
+      </label>
+      <button class="btn btn-block" type="submit">Send payment prompt</button>
+    </form>
+    <div id="payReceipt" class="receipt-box" hidden></div>
+    <div id="payActions" class="actions"></div>
+    <p class="small muted" style="margin-top:12px">Pay to Buy Goods till {{ config.GP.MPESA_TILL_NUMBER or '—' }} · GEOPRAM TECHNOLOGIES</p>
+  </div>
+</div>

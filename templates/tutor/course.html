@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}{{ c.title }}{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="/tutor">Dashboard</a> / {{ c.title }}</p>
+<div class="row between wrap-row">
+  <h1>{{ c.title }}</h1>
+  <div class="row gap wrap-row"><a class="btn btn-sm btn-outline" href="/learn/course/{{ c._id }}">Student view</a>
+    <form method="post"><input type="hidden" name="_csrf" value="{{ csrf_token }}"><input type="hidden" name="action" value="publish"><button class="btn btn-sm" type="submit">{{ 'Unpublish' if c.published else 'Publish to students' }}</button></form></div>
+</div>
+{% if created %}<div class="banner dark"><div>New student accounts; their login details were emailed: {% for x in created %}{{ x.name }} ({{ x.email }}{% if not x.emailed %}, EMAIL FAILED{% endif %}){% if not loop.last %}, {% endif %}{% endfor %}</div></div>{% endif %}
+<div class="grid2">
+  <section class="card">
+    <h2>Details</h2>
+    <form method="post" class="form"><input type="hidden" name="_csrf" value="{{ csrf_token }}"><input type="hidden" name="action" value="details">
+      <label>Title<input name="title" value="{{ c.title }}" required></label><label>Code<input name="code" value="{{ c.code }}"></label>
+      <label>Description<textarea name="description" rows="3">{{ c.description }}</textarea></label>
+      <button class="btn btn-sm" type="submit">Save</button></form>
+  </section>
+  <section class="card">
+    <h2>Google Drive materials</h2>
+    <p class="small muted">Videos and files stay in Google Drive. Share the folder as "Anyone with the link" or with your students' emails, then paste the link here.</p>
+    {% for l in c.links %}
+      <div class="drive-link"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7h6l2 2h10v10H3z"/></svg></span>
+        <span class="grow"><b>{{ l.title }}</b><br><span class="small muted">{{ l.note or l.url[:60] }}</span></span>
+        <form method="post"><input type="hidden" name="_csrf" value="{{ csrf_token }}"><input type="hidden" name="action" value="unlink"><input type="hidden" name="id" value="{{ l.id }}"><button class="link-btn danger" type="submit">Remove</button></form></div>
+    {% endfor %}
+    <form method="post" class="form"><input type="hidden" name="_csrf" value="{{ csrf_token }}"><input type="hidden" name="action" value="link">
+      <label>Title<input name="title" placeholder="e.g. Week 1 videos"></label>
+      <label>Google Drive link<input type="url" name="url" placeholder="https://drive.google.com/drive/folders/..." required></label>
+      <label>Note (optional)<input name="note"></label>
+      <button class="btn btn-sm btn-outline" type="submit">Add link</button></form>
+  </section>
+</div>
+<div class="grid2">
+  <section class="card">
+    <h2>Students ({{ students|length }})</h2>
+    <form method="post" class="form"><input type="hidden" name="_csrf" value="{{ csrf_token }}"><input type="hidden" name="action" value="enrol">
+      <label>One per line: <code>Full name, email, reg. no.</code><textarea name="lines" rows="3" required placeholder="Jane Wanjiku, jane@example.com, E032-01-0001/2023"></textarea></label>
+      <button class="btn btn-sm btn-outline" type="submit">Enrol &amp; email login details</button></form>
+    <ul class="list scroll">{% for s in students %}<li class="row between"><span>{{ s.name }} <span class="small muted">{{ s.email }}</span></span>
+      <form method="post"><input type="hidden" name="_csrf" value="{{ csrf_token }}"><input type="hidden" name="action" value="remove"><input type="hidden" name="uid" value="{{ s._id }}"><button class="link-btn danger" type="submit">Remove</button></form></li>{% else %}<li class="empty">No students yet.</li>{% endfor %}</ul>
+  </section>
+  <section class="card">
+    <h2>Documents students sent you</h2>
+    <p class="small muted">They arrive in your email ({{ me.email }}). Only this log is kept.</p>
+    <ul class="list">{% for d in subs %}<li><b>{{ d.from_name }}</b> · {{ d.filename }} <span class="small muted">{{ d.created|local }}{% if not d.emailed %} · NOT DELIVERED{% endif %}</span>{% if d.note %}<br><span class="small">{{ d.note }}</span>{% endif %}</li>{% else %}<li class="empty">None yet.</li>{% endfor %}</ul>
+  </section>
+</div>
+{% endblock %}

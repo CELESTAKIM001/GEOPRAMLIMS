@@ -1,0 +1,14 @@
+{% extends "email/base.html" %}
+{% block heading %}{{ purpose }}{% endblock %}
+{% block body %}
+<p style="margin:0 0 12px"><b>{{ sender.name }}</b> ({{ sender.email }}) sent a document through GEOPRAM LIMS. It is attached to this email and is <b>not stored</b> on the website.</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F7F7F7;border-radius:10px;margin:8px 0 14px;font-size:14px"><tr><td style="padding:14px 16px;line-height:1.7">
+  File: <b>{{ fname }}</b> ({{ size_kb }} KB)<br>
+  {% if institution %}Institution: {{ institution.name }} (code {{ institution.code }}, status {{ institution.status }})<br>{% endif %}
+  {% if course %}Course: {{ course.title }}<br>{% endif %}
+  {% if sender.reg_no %}Reg. no.: {{ sender.reg_no }}<br>{% endif %}
+  {% if note %}Message: {{ note }}{% endif %}
+</td></tr></table>
+{% if needs_review %}<p style="margin:0 0 12px;background:#FDECEE;color:#9E0B22;padding:12px 14px;border-radius:8px">This document needs verification. Check it, then mark it viable or not in the admin Documents page and verify the institution.</p>{% endif %}
+<p style="margin:0;color:#777777;font-size:13px">Reply to this email to answer {{ sender.name.split(' ')[0] }} directly.</p>
+{% endblock %}

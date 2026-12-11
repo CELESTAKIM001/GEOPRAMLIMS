@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Register your institution{% endblock %}
+{% block content %}
+<div class="auth-split">
+  {% set side_img = 'institution-team.webp' %}{% set side_title = 'Bring your institution online' %}{% set side_text = 'Register once, then every tutor can set and share assessments.' %}
+  {% include "auth/_side.html" %}
+  <div class="panel">
+    <h1>Register</h1>
+    <p class="muted">You will confirm your email with a 6-digit code.</p>
+    <form method="post" class="form" enctype="multipart/form-data">
+      <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+      <label>Full name<input name="name" value="{{ f.name or '' }}" autocomplete="name" required></label>
+      <label>Email<input type="email" name="email" value="{{ f.email or '' }}" autocomplete="email" required></label>
+      <label>M-Pesa / phone number<input type="tel" name="phone" value="{{ f.phone or '' }}" placeholder="0712 345 678" autocomplete="tel" required></label>
+      <label>Password (8+ characters)<span class="pwrap"><input type="password" name="password" minlength="8" autocomplete="new-password" required><button type="button" data-toggle-pw>Show</button></span></label>
+
+      <div class="seg" role="radiogroup" aria-label="Institution">
+        <label><input type="radio" name="inst_mode" value="new" {% if f.inst_mode != 'join' %}checked{% endif %}> New institution</label>
+        <label><input type="radio" name="inst_mode" value="join" {% if f.inst_mode == 'join' %}checked{% endif %}> Join my institution</label>
+      </div>
+      <div data-when="new">
+        <label>Institution name<input name="inst_name" data-req="1" value="{{ f.inst_name or '' }}" placeholder="e.g. Nyeri Technical Training Institute"></label>
+        <div class="grid2">
+          <label>Type
+            <select name="inst_type">{% for t in ['University','College / TVET','Secondary school','Primary school','Training centre','Company','Other'] %}<option {% if f.inst_type == t %}selected{% endif %}>{{ t }}</option>{% endfor %}</select>
+          </label>
+          <label>County<input name="inst_county" value="{{ f.inst_county or '' }}"></label>
+        </div>
+        <label class="file-drop">Verification document (optional now): authorisation letter, staff ID or registration certificate. PDF or image, up to {{ '%g'|format(config.GP.MAX_UPLOAD_MB) }} MB. It is emailed to GEOPRAM, not stored.
+          <input type="file" name="document" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" data-max-mb="{{ config.GP.MAX_UPLOAD_MB }}">
+          <span class="fname small"></span>
+        </label>
+      </div>
+      <div data-when="join" hidden>
+        <label>Institution code (from your institution's GEOPRAM owner)<input name="inst_code" data-req="1" value="{{ f.inst_code or '' }}" autocapitalize="characters" placeholder="e.g. NYER7K2Q"></label>
+      </div>
+      <button class="btn btn-block" type="submit">Create account</button>
+    </form>
+    <p class="small">Already registered? <a href="/login">Log in</a></p>
+  </div>
+</div>
+{% endblock %}

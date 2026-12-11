@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<div class="welcome">
+  <div class="txt">
+    <p class="eyebrow">{{ me.institution_name }}</p>
+    <h1 style="margin-bottom:6px">Hello, {{ me.name.split(' ')[0] }}</h1>
+    <p class="muted">Set a quiz, CAT, RAT or exam, pay for the candidates you need, and share it.</p>
+    <div class="row gap wrap-row"><a class="btn" href="/tutor/assessments/new">+ New assessment</a><a class="btn btn-outline" href="#courses">Courses</a></div>
+  </div>
+  <img src="/static/img/tutor-setting-exam.webp" alt="" loading="lazy">
+</div>
+
+{% if inst and inst.status != 'verified' and S.require_verification %}
+<div class="banner warn">
+  <div class="grow"><b>{{ 'Verification pending' if inst.status == 'pending' else 'Institution not verified' }}.</b>
+  You can build assessments now. Paying and publishing open once GEOPRAM verifies {{ inst.name }}.{% if inst.review_note %} Note: {{ inst.review_note }}{% endif %}</div>
+  <a class="btn btn-sm" href="/tutor/institution">Send a document</a>
+</div>
+{% endif %}
+{% for inv in unpaid %}
+<div class="banner"><div class="grow">Invoice <b>{{ inv.number }}</b> for {{ inv.assessment_title }} is waiting: <b>{{ inv.currency }} {{ inv.total|money }}</b></div><a class="btn btn-sm" href="/tutor/invoices/{{ inv._id }}#pay">Pay with M-Pesa</a></div>
+{% endfor %}
+
+<section class="card">
+  <div class="row between wrap-row"><h2>Assessments</h2><a class="btn btn-sm btn-outline" href="/tutor/assessments/new">+ New</a></div>
+  {% if items %}
+  <div class="cards">{% for a in items %}
+    <div class="tile">
+      <div class="row between gap"><a href="/tutor/assessments/{{ a._id }}/questions"><b>{{ a.title }}</b></a><span class="badge badge-dark">{{ a.kind }}</span></div>
+      <span class="small muted">{{ a.unit or '' }}{% if a.open_at %} · opens {{ a.open_at|local }}{% endif %}</span>
+      <div class="row between wrap-row"><span class="chip {{ a.state }}">{{ {'live':'Live','unpaid':'Needs payment','ready':'Paid, not live'}[a.state] }}</span>
+        <span class="small">{{ a.questions|length }} questions · {{ a.n_attempts }}/{{ a.paid_seats or a.plan_seats }} candidates</span></div>
+      <div class="row gap wrap-row"><a class="btn btn-sm" href="/tutor/assessments/{{ a._id }}/{{ 'share' if a.paid_base else 'billing' }}">{{ 'Share' if a.paid_base else 'Pay & publish' }}</a><a class="btn btn-sm btn-outline" href="/tutor/assessments/{{ a._id }}/results">Results</a></div>
+    </div>{% endfor %}
+  </div>
+  {% else %}
+  <div class="empty-art"><img src="/static/img/empty-state.webp" alt=""><p class="muted">No assessments yet. Create your first one.</p></div>
+  {% endif %}
+</section>
+
+<section class="card" id="courses">
+  <h2>Courses &amp; materials</h2>
+  <p class="muted small">Share Google Drive folders with enrolled students, and receive their documents by email.</p>
+  <div class="cards">
+    {% for c in courses %}
+    <a class="tile" href="/tutor/courses/{{ c._id }}"><div class="row between"><b>{{ c.title }}</b><span class="chip {{ 'live' if c.published else 'draft' }}">{{ 'Published' if c.published else 'Draft' }}</span></div>
+      <span class="small muted">{{ c.code }} · {{ c.links|length }} link(s) · {{ c.students|length }} student(s)</span></a>
+    {% endfor %}
+    <form method="post" action="/tutor/courses/new" class="tile">
+      <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+      <b>New course</b>
+      <input name="title" placeholder="Course title" required aria-label="Course title">
+      <input name="code" placeholder="Code, e.g. GGI 4202" aria-label="Course code">
+      <button class="btn btn-sm btn-outline" type="submit">Create</button>
+    </form>
+  </div>
+</section>
+{% endblock %}
