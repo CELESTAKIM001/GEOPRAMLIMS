@@ -1,38 +1,51 @@
 {% extends "base.html" %}
-{% block title %}My courses{% endblock %}
+{% from "report/_profile.html" import profile %}
+{% block title %}My dashboard{% endblock %}
 {% block body_class %}protected{% endblock %}
 {% block body_attrs %}data-watermark="{{ me.name }} · {{ me.reg_no or me.email }}"{% endblock %}
 {% block content %}
-<div class="welcome">
-  <div class="txt"><h1 style="margin-bottom:6px">Hello, {{ me.name.split(' ')[0] }}</h1><p class="muted">Work through each course in order: study the lesson, pass its quiz, then move on.</p></div>
-  <img src="/static/img/campus-walk.webp" alt="" loading="lazy">
-</div>
+{% call profile(me, inst) %}<a class="btn btn-sm btn-light" href="/account">Edit profile</a><a class="btn btn-sm btn-outline-light" href="#certificates">Certificates ({{ R.s.certificates }})</a>{% endcall %}
+
 {% if pending %}<div class="banner warn"><div class="grow"><b>Waiting for {{ inst.name if inst else 'your school' }} to approve your account.</b> You'll get an email. Have the school code? Ask your tutor; joining with it is instant.</div></div>{% endif %}
 {% if rejected %}<div class="banner warn"><b>Your school did not approve this account.</b> Contact your school.</div>{% endif %}
-{% if not pending and not rejected %}
-<section class="card join-card">
-  <form method="post" action="/learn/join" class="row gap wrap-row">
-    <input type="hidden" name="_csrf" value="{{ csrf_token }}">
-    <label class="grow" style="margin:0"><b>Join a course</b><input name="code" placeholder="Course code from your tutor, e.g. 7KQ2MX" autocapitalize="characters" required></label>
-    <button class="btn" type="submit" style="align-self:flex-end">Join</button>
-  </form>
-</section>
-{% endif %}
-<h2 class="mt">My courses</h2>
-<div class="cards">
-  {% for x in items %}
-  <a class="tile" href="/learn/course/{{ x.c._id }}">
-    <div class="row between"><b>{{ x.c.title }}</b><span class="chip {{ 'success' if x.done else 'pending' }}">{{ 'Completed' if x.done else x.pct ~ '%' }}</span></div>
-    <span class="small muted">{{ x.c.code }} · {{ x.c.tutor_name }} · {{ x.c['items']|length }} steps</span>
-    <div class="bar"><span style="width: {{ x.pct }}%"></span></div>
-    <span class="btn btn-sm" style="align-self:flex-start">{{ 'Review' if x.done else ('Continue' if x.pct else 'Start') }}</span>
-  </a>
-  {% else %}<div class="card empty-art" style="grid-column:1/-1"><img src="/static/img/empty-state.webp" alt=""><p class="muted">No courses yet. Enter a course code above, or pick one below.</p></div>{% endfor %}
+{% for x in R.courses if behind(x) %}<div class="banner warn"><div class="grow"><b>{{ x.c.title }}:</b> {{ 'time is over. Ask your tutor for extra days.' if x.time.state == 'over' else 'you are behind: ' ~ x.time.label ~ ' and ' ~ x.pct ~ '% done.' }}</div><a class="btn btn-sm" href="/learn/course/{{ x.c._id }}">Open</a></div>{% endfor %}
+
+{% include "report/_kpis.html" %}
+
+<div class="dash-grid">
+  <div>
+    <div class="row between wrap-row"><h2 style="margin:0">My courses</h2>
+      {% if not pending and not rejected %}<form method="post" action="/learn/join" class="row gap join-inline">
+        <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+        <input name="code" placeholder="Course code, e.g. 7KQ2MX" autocapitalize="characters" required aria-label="Course code">
+        <button class="btn btn-sm" type="submit">Join</button></form>{% endif %}</div>
+    <div style="margin-top:12px">{% set link_course = True %}{% set empty_text = 'No courses yet. Enter the course code from your tutor.' %}{% include "report/_courses.html" %}</div>
+  </div>
+  <aside>
+    <section class="card">
+      <h2>Deadlines</h2>
+      {% if R.deadlines %}<ul class="dl-list">{% for x in R.deadlines %}
+        <li class="time-{{ x.time.state }}"><span class="d"><b>{{ x.time.end|local('%d') }}</b>{{ x.time.end|local('%b') }}</span><span class="grow"><b>{{ x.c.title }}</b><br><span class="small">{{ x.time.label }} · {{ x.pct }}% done</span></span></li>
+      {% endfor %}</ul>{% else %}<p class="empty">No timed courses. Your courses are self-paced.</p>{% endif %}
+    </section>
+    <section class="card" id="certificates">
+      <h2>Certificates</h2>
+      {% include "report/_certs.html" %}
+    </section>
+  </aside>
 </div>
+
+{% include "report/_charts_block.html" %}
+
+<section class="card">
+  <div class="row between wrap-row"><h2>My results</h2><span class="small muted">Grades: A 70+, B 60+, C 50+, D 40+, E below 40</span></div>
+  {% set rows = R.recent %}{% include "report/_results.html" %}
+</section>
+
 {% if catalogue %}
 <h2 class="mt">More courses at {{ inst.name }}</h2>
 <div class="cards">{% for c in catalogue %}
-  <div class="tile"><b>{{ c.title }}</b><span class="small muted">{{ c.code }} · {{ c.tutor_name }} · {{ c['items']|length }} steps</span>{% if c.description %}<span class="small">{{ c.description[:120] }}</span>{% endif %}
+  <div class="tile"><b>{{ c.title }}</b><span class="small muted">{{ c.code }} · {{ c.tutor_name }} · {{ c['items']|length }} steps{% if c.pace == 'days' %} · {{ c.pace_days }} days{% elif c.pace == 'dates' %} · {{ c.start_at|local('%d %b') }} – {{ c.end_at|local('%d %b %Y') }}{% else %} · self-paced{% endif %}</span>{% if c.description %}<span class="small">{{ c.description[:120] }}</span>{% endif %}
     <form method="post" action="/learn/join/{{ c._id }}"><input type="hidden" name="_csrf" value="{{ csrf_token }}"><button class="btn btn-sm" type="submit">Join course</button></form></div>
 {% endfor %}</div>
 {% endif %}

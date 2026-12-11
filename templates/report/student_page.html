@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% from "report/_profile.html" import profile %}
+{% block title %}{{ u.name }}{% endblock %}
+{% block content %}
+{% if subnav %}{% include subnav %}{% endif %}
+<p class="crumbs"><a href="{{ back[0] }}">{{ back[1] }}</a> / {{ u.name }}</p>
+{% call profile(u, inst) %}{% if compare_url %}<a class="btn btn-sm btn-light" href="{{ compare_url }}">Compare with others</a>{% endif %}{% endcall %}
+{% if scope_note %}<p class="small muted" style="margin-top:-8px">{{ scope_note }}</p>{% endif %}
+{% include "report/_kpis.html" %}
+{% if R.courses %}
+<h2>Courses</h2>
+{% set link_course = False %}{% include "report/_courses.html" %}
+{% endif %}
+<div style="margin-top:18px">{% set who = u.name.split(' ')[0] %}{% include "report/_charts_block.html" %}</div>
+<div class="grid2">
+  <section class="card span2-lg">
+    <h2>Results</h2>
+    {% set rows = R.rows|reverse|list %}{% include "report/_results.html" %}
+  </section>
+</div>
+<div class="grid2">
+  <section class="card"><h2>Grades</h2>{% from "_charts.html" import columns %}{% if R.rows %}{{ columns(R.grades, title='Grades', h=150) }}{% else %}<p class="empty">No marked attempts.</p>{% endif %}</section>
+  <section class="card"><h2>Certificates</h2>{% set cert_empty = 'No certificates yet.' %}{% include "report/_certs.html" %}</section>
+</div>
+{% endblock %}

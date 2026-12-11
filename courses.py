@@ -24,11 +24,17 @@ from flask import (Blueprint, Response, abort, flash, redirect, render_template,
                    url_for)
 from werkzeug.security import generate_password_hash
 
-from core import (cfg, current_user, gen_id, gen_password, get_db, login_required, now, oid, valid_email)
+from core import (cfg, current_user, gen_id, gen_password, get_db, login_required, now, oid, parse_local, to_local,
+                  valid_email)
 from mailer import read_upload, send_email
 
 bp = Blueprint("courses", __name__)
 KINDS = {"lesson": "Lesson", "cat": "CAT", "exam": "Final exam"}
+PACES = {
+    "self": "Self-paced: no time limit",
+    "dates": "Fixed dates: the course opens and closes on set dates",
+    "days": "A set number of days from when each student joins",
+}
 ENROL_MODES = {
     "code": "Students join with the course code",
     "school": "Any approved student of my school can join",
@@ -69,6 +75,69 @@ def get_progress(user_id, c):
              "institution_id": c.get("institution_id")}
         p["_id"] = db.course_progress.insert_one(p).inserted_id
     return p
+
+
+def enrol(c, uid):
+    """Add a student and record when they joined (the clock for 'days from joining' courses)."""
+    db = get_db()
+    db.courses.update_one({"_id": c["_id"]}, {"$addToSet": {"students": uid}})
+    db.course_progress.update_one({"user_id": uid, "course_id": c["_id"]}, {"$setOnInsert": {
+        "user_id": uid, "course_id": c["_id"], "items": {}, "started": now(), "enrolled_at": now(),
+        "completed_at": None, "institution_id": c.get("institution_id")}}, upsert=True)
+
+
+def _left_label(sec):
+    d = sec // 86400
+    if d >= 1:
+        return f"{d} day{'s' if d != 1 else ''} left"
+    h = sec // 3600
+    return f"{h} hour{'s' if h != 1 else ''} left" if h >= 1 else "Under 1 hour left"
+
+
+def deadline_info(c, p=None):
+    """Time status of a course for one student: self-paced, upcoming, running (with time left) or over."""
+    mode = c.get("pace") or "self"
+    info = {"mode": mode, "state": "self", "label": "Self-paced", "start": None, "end": None, "left": None,
+            "used_pct": None, "extra_days": int((p or {}).get("extra_days") or 0)}
+    if mode == "self":
+        return info
+    t = now()
+    if mode == "dates":
+        start, end = c.get("start_at"), c.get("end_at")
+    else:
+        days = int(c.get("pace_days") or 0)
+        start = (p or {}).get("enrolled_at") or (p or {}).get("started")
+        end = start + timedelta(days=days) if start and days else None
+        if not start:
+            info.update(state="running", label=f"{days} days from when you join" if days else "Timed course")
+            return info
+    if end and info["extra_days"]:
+        end = end + timedelta(days=info["extra_days"])
+    info.update(start=start, end=end)
+    if start and t < start:
+        info.update(state="upcoming", label="Opens " + to_local(start).strftime("%d %b %Y, %H:%M"))
+    elif end and t >= end:
+        info.update(state="over", label="Time over", left=0)
+    elif end:
+        left = int((end - t).total_seconds())
+        info.update(state="running", left=left, label=_left_label(left))
+        if start and end > start:
+            info["used_pct"] = round(100 * (t - start).total_seconds() / (end - start).total_seconds())
+    else:
+        info.update(state="running", label="Open")
+    return info
+
+
+def time_block(c, p):
+    """Message that stops a student from working, or None."""
+    if p and p.get("completed_at"):
+        return None
+    d = deadline_info(c, p)
+    if d["state"] == "upcoming":
+        return f"This course opens on {to_local(d['start']).strftime('%d %b %Y at %H:%M')}."
+    if d["state"] == "over":
+        return "Time for this course is over. Ask your tutor for extra days."
+    return None
 
 
 def item_states(c, p):
@@ -130,19 +199,34 @@ def on_attempt_finished(t):
     pct = float(t.get("pct") or 0)
     passed = pct >= float(it.get("pass_mark") or 50)
     upd = {"attempts": int(st.get("attempts") or 0) + 1, "last_pct": pct, "best": max(pct, float(st.get("best") or 0)),
-           "last_token": t["token"]}
+           "last_token": t["token"], "makeup": False}
     if passed:
         upd.update(status="passed", passed_at=now())
     else:
         upd.update(status="failed", failed_at=now(), ack=False, opened_at=None)
     set_item(p, it["id"], **upd)
-    p = db.course_progress.find_one({"_id": p["_id"]})
-    if passed and all(p["items"].get(x["id"], {}).get("status") == "passed" for x in c.get("items", [])) and not p.get("completed_at"):
-        db.course_progress.update_one({"_id": p["_id"]}, {"$set": {"completed_at": now()}})
+    if passed:
         u = db.users.find_one({"_id": t["user_id"]})
         if u:
-            send_email(u["email"], f"Course completed: {c['title']}", "course_done", name=u["name"], course=c, student=True)
-            send_email(c.get("tutor_email"), f"{u['name']} completed {c['title']}", "course_done", name=u["name"], course=c, student=False)
+            maybe_complete(c, p, u)
+
+
+def maybe_complete(c, p, user):
+    """When every step is passed: mark the course complete (once), issue the certificate, email both sides."""
+    db = get_db()
+    p = db.course_progress.find_one({"_id": p["_id"]})
+    if p.get("completed_at") or not all(p["items"].get(x["id"], {}).get("status") == "passed" for x in c.get("items", [])):
+        return
+    res = db.course_progress.update_one({"_id": p["_id"], "completed_at": None}, {"$set": {"completed_at": now()}})
+    if not res.modified_count:
+        return
+    cert = None
+    if c.get("certificate", True):
+        from certificates import issue
+        cert = issue(c, db.course_progress.find_one({"_id": p["_id"]}), user)
+    send_email(user["email"], f"Course completed: {c['title']}", "course_done", name=user["name"], course=c, student=True, cert=cert)
+    send_email(c.get("tutor_email"), f"{user['name']} completed {c['title']}", "course_done", name=user["name"], course=c,
+               student=False, cert=cert)
 
 
 def start_quiz(c, it, user):
@@ -161,6 +245,8 @@ def start_quiz(c, it, user):
          "kind": src["kind"], "title": src["title"], "started": start,
          "deadline": start + timedelta(minutes=src["time_limit"]) if src["time_limit"] else None, "submitted": None,
          "order": order, "answers": {}, "violations": 0, "logs": [], "takeover": False,
+         "makeup": bool(get_db().course_progress.find_one({"user_id": user["_id"], "course_id": c["_id"],
+                                                           f"items.{it['id']}.makeup": True})),
          "ip": request.headers.get("X-Forwarded-For", request.remote_addr), "ua": request.headers.get("User-Agent", "")[:300]}
     get_db().attempts.insert_one(t)
     session["attempts"] = session.get("attempts", [])[-20:] + [t["token"]]
@@ -190,7 +276,8 @@ def course_new():
         return redirect("/tutor")
     cid = get_db().courses.insert_one({
         "title": title, "code": request.form.get("code", "").strip(), "description": "", "links": [], "items": [],
-        "students": [], "published": False, "max_violations": 3, "enrol_mode": "code", "enrol_code": gen_id(6).upper(), "tutor_id": me["_id"], "tutor_name": me["name"],
+        "students": [], "published": False, "max_violations": 3, "enrol_mode": "code", "enrol_code": gen_id(6).upper(), "pace": "self", "pace_days": 0, "start_at": None,
+        "end_at": None, "certificate": True, "tutor_id": me["_id"], "tutor_name": me["name"],
         "tutor_email": me["email"], "institution_id": me.get("institution_id"),
         "institution_name": me.get("institution_name", ""), "created": now()}).inserted_id
     flash("Course created. Add lessons, CATs and a final exam.", "ok")
@@ -211,6 +298,23 @@ def manage(cid):
                 "title": f.get("title", c["title"]).strip() or c["title"], "code": f.get("code", "").strip(),
                 "description": f.get("description", ""), "max_violations": max(0, int(f.get("max_violations") or 0))}})
             flash("Course saved.", "ok")
+        elif act == "pace":
+            pace = f.get("pace") if f.get("pace") in PACES else "self"
+            upd = {"pace": pace, "certificate": bool(f.get("certificate"))}
+            if pace == "dates":
+                st, en = parse_local(f.get("start_at")), parse_local(f.get("end_at"))
+                if not st or not en or en <= st:
+                    flash("Set a start and an end date; the end must be after the start.", "error")
+                    return redirect(url_for("courses.manage", cid=cid) + "#pace")
+                upd.update(start_at=st, end_at=en)
+            elif pace == "days":
+                days = int(f.get("pace_days") or 0)
+                if days < 1:
+                    flash("Enter how many days each student gets (1 or more).", "error")
+                    return redirect(url_for("courses.manage", cid=cid) + "#pace")
+                upd["pace_days"] = days
+            db.courses.update_one({"_id": c["_id"]}, {"$set": upd})
+            flash("Duration and certificate settings saved.", "ok")
         elif act == "publish":
             if not c.get("published") and not c.get("items"):
                 flash("Add at least one lesson first.", "error")
@@ -268,7 +372,7 @@ def manage(cid):
                     created.append({"name": parts[0], "email": email, "emailed": ok})
                     u = {"_id": uid, "role": "student"}
                 if u["role"] == "student":
-                    db.courses.update_one({"_id": c["_id"]}, {"$addToSet": {"students": u["_id"]}})
+                    enrol(c, u["_id"])
             flash(f"Students enrolled. {len(created)} new account(s); login details were emailed.", "ok")
         elif act == "remove":
             db.courses.update_one({"_id": c["_id"]}, {"$pull": {"students": oid(f.get("uid"))}})
@@ -287,7 +391,8 @@ def manage(cid):
     progs = {p["user_id"]: p for p in db.course_progress.find({"course_id": c["_id"]})}
     done = sum(1 for p in progs.values() if p.get("completed_at"))
     return render_template("tutor/course.html", c=c, students=students, subs=subs, created=created, KINDS=KINDS,
-                           ENROL_MODES=ENROL_MODES,
+                           ENROL_MODES=ENROL_MODES, PACES=PACES,
+                           certs=list(db.certificates.find({"course_id": c["_id"]}).sort("issued_at", -1)),
                            progs=progs, pct=lambda p: percent(c, p), done=done)
 
 
@@ -346,7 +451,8 @@ def progress(cid):
     rows = []
     for s in students:
         p = db.course_progress.find_one({"user_id": s["_id"], "course_id": c["_id"]})
-        rows.append({"s": s, "p": p, "pct": percent(c, p), "states": item_states(c, p)})
+        rows.append({"s": s, "p": p, "pct": percent(c, p), "states": item_states(c, p), "time": deadline_info(c, p),
+                     "cert": db.certificates.find_one({"course_id": c["_id"], "user_id": s["_id"]})})
     if request.args.get("csv"):
         buf = io.StringIO()
         w = csv.writer(buf)
@@ -357,7 +463,71 @@ def progress(cid):
                        [f"{st['status']} ({st.get('best', '')}%)" if st.get("attempts") else st["status"] for _, st in r["states"]])
         return Response(buf.getvalue(), mimetype="text/csv",
                         headers={"Content-Disposition": f"attachment; filename=course_progress.csv"})
-    return render_template("tutor/course_progress.html", c=c, rows=rows, KINDS=KINDS)
+    failed_steps = []
+    for it in c.get("items", []):
+        nf = sum(1 for r in rows for x, st in r["states"] if x["id"] == it["id"] and st.get("status") == "failed")
+        if nf:
+            failed_steps.append((it, nf))
+    return render_template("tutor/course_progress.html", c=c, rows=rows, KINDS=KINDS, failed_steps=failed_steps)
+
+
+@bp.post("/tutor/courses/<cid>/extend/<uid>")
+@login_required("tutor")
+def extend(cid, uid):
+    c = my_course(cid)
+    days = int(request.form.get("days") or 0)
+    p = get_db().course_progress.find_one({"user_id": oid(uid), "course_id": c["_id"]})
+    if p and 1 <= days <= 365:
+        get_db().course_progress.update_one({"_id": p["_id"]}, {"$inc": {"extra_days": days}})
+        flash(f"Gave {days} extra day(s).", "ok")
+    else:
+        flash("Enter 1 to 365 days.", "error")
+    return redirect(url_for("courses.progress", cid=cid))
+
+
+def give_makeup(c, p, it, user, days=3, notify=True, reason=""):
+    """Reopen a failed step for one student: fresh attempts, no waiting, more time if the course time is over."""
+    import math
+    st = p.get("items", {}).get(it["id"], {})
+    set_item(p, it["id"], attempts=0, status="new", ack=False, opened_at=None, failed_at=None, makeup=True,
+             makeups=int(st.get("makeups") or 0) + 1)
+    added = 0
+    d = deadline_info(c, p)
+    if d["state"] == "over" and d.get("end"):
+        added = math.ceil((now() - d["end"]).total_seconds() / 86400) + max(1, days)
+    elif d["state"] == "running" and d.get("left") is not None and d["left"] < days * 86400:
+        added = days
+    if added:
+        get_db().course_progress.update_one({"_id": p["_id"]}, {"$inc": {"extra_days": added}})
+    get_db().makeups.insert_one({"course_id": c["_id"], "item_id": it["id"], "user_id": user["_id"], "name": user["name"],
+                                 "extra_days": added, "reason": reason, "created": now(), "tutor_id": c["tutor_id"]})
+    if notify:
+        send_email(user["email"], f"Makeup: {c['title']}", "makeup", name=user["name"], a=None, m=None, course=c,
+                   step=it["title"], lesson=it["kind"] == "lesson", extra_days=added, reason=reason,
+                   link=cfg("PUBLIC_BASE_URL") + url_for("courses.item", cid=c["_id"], iid=it["id"]))
+    return added
+
+
+@bp.post("/tutor/courses/<cid>/makeup")
+@login_required("tutor")
+def makeup(cid):
+    """Makeup for one student (uid given) or for everyone who failed the chosen step."""
+    c = my_course(cid)
+    f = request.form
+    _, it = find_item(c, f.get("iid"))
+    days = max(0, min(60, int(f.get("days") or 3)))
+    db = get_db()
+    q = {"course_id": c["_id"], f"items.{it['id']}.status": "failed"}
+    if f.get("uid"):
+        q["user_id"] = oid(f.get("uid"))
+    n = 0
+    for p in db.course_progress.find(q):
+        u = db.users.find_one({"_id": p["user_id"]})
+        if u and u["_id"] in c.get("students", []):
+            give_makeup(c, p, it, u, days=days, notify=bool(f.get("notify")), reason=f.get("reason", "").strip()[:200])
+            n += 1
+    flash(f"Makeup given to {n} student(s) for {it['title']}." if n else "Nobody has failed that step.", "ok" if n else "warn")
+    return redirect(url_for("courses.progress", cid=cid))
 
 
 @bp.post("/tutor/courses/<cid>/reset/<uid>/<iid>")
@@ -365,9 +535,11 @@ def progress(cid):
 def reset_item(cid, uid, iid):
     c = my_course(cid)
     p = get_db().course_progress.find_one({"user_id": oid(uid), "course_id": c["_id"]})
-    if p:
-        set_item(p, iid, attempts=0, status="new", ack=False, opened_at=None, failed_at=None)
-        flash("Reset. The student can take it again.", "ok")
+    u = get_db().users.find_one({"_id": oid(uid)})
+    if p and u:
+        _, it = find_item(c, iid)
+        give_makeup(c, p, it, u, days=3, notify=True)
+        flash(f"Makeup given to {u['name']}: fresh attempts, and they were emailed.", "ok")
     return redirect(url_for("courses.progress", cid=cid))
 
 
@@ -385,17 +557,17 @@ def course_for_student(cid):
 @login_required()
 def home():
     me = current_user()
+    if me["role"] != "student":
+        return redirect("/tutor")
     db = get_db()
-    items = []
-    for c in db.courses.find({"students": me["_id"], "published": True}).sort("created", -1):
-        p = db.course_progress.find_one({"user_id": me["_id"], "course_id": c["_id"]})
-        items.append({"c": c, "pct": percent(c, p), "done": bool(p and p.get("completed_at"))})
+    from reports import behind, student_report
+    R = student_report(me)
     catalogue = []
     if me.get("institution_id") and me.get("membership", "active") == "active":
         catalogue = list(db.courses.find({"institution_id": me["institution_id"], "published": True,
                                           "enrol_mode": "school", "students": {"$ne": me["_id"]}}).sort("title", 1))
     inst = db.institutions.find_one({"_id": me.get("institution_id")}) if me.get("institution_id") else None
-    return render_template("student/home.html", items=items, catalogue=catalogue, inst=inst,
+    return render_template("student/home.html", R=R, behind=behind, catalogue=catalogue, inst=inst,
                            pending=me.get("membership") == "pending", rejected=me.get("membership") == "rejected")
 
 
@@ -414,7 +586,7 @@ def join_code():
     elif not c:
         flash("No open course has that code. Check it with your tutor.", "error")
     else:
-        get_db().courses.update_one({"_id": c["_id"]}, {"$addToSet": {"students": me["_id"]}})
+        enrol(c, me["_id"])
         flash(f"You joined {c['title']}.", "ok")
         return redirect(url_for("courses.course", cid=c["_id"]))
     return redirect(url_for("courses.home"))
@@ -428,7 +600,7 @@ def join_school(cid):
     if not can_self_enrol(me) or c.get("enrol_mode") != "school" or not c.get("published") \
             or c.get("institution_id") != me.get("institution_id"):
         abort(403)
-    get_db().courses.update_one({"_id": c["_id"]}, {"$addToSet": {"students": me["_id"]}})
+    enrol(c, me["_id"])
     flash(f"You joined {c['title']}.", "ok")
     return redirect(url_for("courses.course", cid=cid))
 
@@ -451,8 +623,10 @@ def course(cid):
         return redirect(url_for("courses.course", cid=cid))
     p = None if preview else get_progress(me["_id"], c)
     mine = list(get_db().uploads.find({"course_id": c["_id"], "from_email": me["email"]}).sort("created", -1).limit(10))
+    cert = get_db().certificates.find_one({"course_id": c["_id"], "user_id": me["_id"], "revoked": {"$ne": True}}) if p else None
     return render_template("student/course.html", c=c, p=p, states=item_states(c, p), pct=percent(c, p), preview=preview,
-                           mine=mine, KINDS=KINDS)
+                           mine=mine, KINDS=KINDS, time=deadline_info(c, p), blocked=None if preview else time_block(c, p),
+                           cert=cert)
 
 
 @bp.route("/learn/course/<cid>/item/<iid>")
@@ -465,6 +639,10 @@ def item(cid, iid):
     st = states[i][1]
     if st["locked"] and not preview:
         flash("Finish the items before this one first.", "warn")
+        return redirect(url_for("courses.course", cid=cid))
+    blocked = None if preview else time_block(c, p)
+    if blocked:
+        flash(blocked, "warn")
         return redirect(url_for("courses.course", cid=cid))
     if p and it["kind"] == "lesson" and st.get("status") != "passed" and not st.get("ack") and not st.get("opened_at"):
         set_item(p, iid, opened_at=now(), status="studying" if st["status"] == "new" else st["status"])
@@ -489,6 +667,9 @@ def done(cid, iid):
     st = item_states(c, p)[i][1]
     if st["locked"] or it["kind"] != "lesson":
         abort(403)
+    if time_block(c, p):
+        flash(time_block(c, p), "warn")
+        return redirect(url_for("courses.course", cid=cid))
     w = wait_left(it, st)
     if w > 0:
         flash(f"Keep studying: you can confirm in {w // 60 + 1} minute(s).", "warn")
@@ -503,11 +684,7 @@ def done(cid, iid):
 
 
 def on_lesson_without_quiz(c, p, me):
-    p = get_db().course_progress.find_one({"_id": p["_id"]})
-    if all(p["items"].get(x["id"], {}).get("status") == "passed" for x in c.get("items", [])) and not p.get("completed_at"):
-        get_db().course_progress.update_one({"_id": p["_id"]}, {"$set": {"completed_at": now()}})
-        send_email(me["email"], f"Course completed: {c['title']}", "course_done", name=me["name"], course=c, student=True)
-        send_email(c.get("tutor_email"), f"{me['name']} completed {c['title']}", "course_done", name=me["name"], course=c, student=False)
+    maybe_complete(c, p, me)
 
 
 @bp.post("/learn/course/<cid>/item/<iid>/start")
@@ -527,8 +704,10 @@ def start(cid, iid):
         if not running.get("submitted"):
             session["attempts"] = session.get("attempts", [])[-20:] + [running["token"]]
             return redirect(url_for("exam.take", token=running["token"]))
-    problem = None
-    if st["locked"]:
+    problem = time_block(c, p)
+    if problem:
+        pass
+    elif st["locked"]:
         problem = "Finish the items before this one first."
     elif not it.get("questions"):
         problem = "This item has no questions yet."

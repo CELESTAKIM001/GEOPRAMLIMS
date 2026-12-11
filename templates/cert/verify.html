@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Verify a certificate{% endblock %}
+{% block content %}
+<div class="verify-wrap">
+  <section class="card">
+    <p class="eyebrow">GEOPRAM LIMS</p>
+    <h1>Verify a certificate</h1>
+    <p class="muted">Enter the certificate number printed on the certificate, or scan its QR code.</p>
+    <form method="get" action="/certificates/verify" class="row gap wrap-row">
+      <input name="serial" value="{{ serial }}" placeholder="GP-2026-XXXXXXXX" autocapitalize="characters" class="grow" aria-label="Certificate number" required style="min-width:220px">
+      <button class="btn" type="submit">Check</button>
+    </form>
+  </section>
+  {% if state %}
+  <section class="card verdict verdict-{{ state }}">
+    <div class="verdict-head">
+      <span class="verdict-ic" aria-hidden="true">{% if state == 'valid' %}✓{% else %}!{% endif %}</span>
+      <div>
+        <h2>{{ {'valid': 'Genuine certificate', 'revoked': 'Certificate revoked', 'fake': 'Not genuine', 'missing': 'No certificate found'}[state] }}</h2>
+        <p class="muted" style="margin:0">{{ {'valid': 'Issued by GEOPRAM LIMS and unchanged since it was issued.',
+          'revoked': 'GEOPRAM LIMS issued this certificate, but it has been withdrawn. Do not accept it.',
+          'fake': 'The record does not match its security code. Do not accept it.',
+          'missing': 'GEOPRAM LIMS has no certificate with this number. Check the number, or do not accept it.'}[state] }}</p>
+      </div>
+    </div>
+    {% if cert and state in ('valid', 'revoked') %}
+    <dl class="kv">
+      <dt>Certificate no.</dt><dd><b>{{ cert.serial }}</b></dd>
+      <dt>Awarded to</dt><dd>{{ cert.name }}{% if cert.reg_no %} · {{ cert.reg_no }}{% endif %}</dd>
+      <dt>Course</dt><dd>{{ cert.course_title }}{% if cert.course_code %} ({{ cert.course_code }}){% endif %}</dd>
+      {% if cert.institution_name and not cert.independent %}<dt>School</dt><dd>{{ cert.institution_name }}</dd>{% endif %}
+      <dt>Tutor</dt><dd>{{ cert.tutor_name }}</dd>
+      <dt>Completed</dt><dd>{{ cert.completed_at|local('%d %B %Y') }}</dd>
+      {% if cert.score is not none %}<dt>Result</dt><dd>{{ '%g'|format(cert.score) }}% · grade {{ cert.grade }}</dd>{% endif %}
+      <dt>Security code</dt><dd><code>{{ sig }}</code></dd>
+      {% if state == 'revoked' %}<dt>Revoked</dt><dd>{{ cert.revoked_at|local }}{% if cert.revoke_reason %} · {{ cert.revoke_reason }}{% endif %}</dd>{% endif %}
+    </dl>
+    <p class="small muted">Compare these details with the paper or PDF copy. They must match exactly.</p>
+    {% endif %}
+  </section>
+  {% endif %}
+</div>
+{% endblock %}

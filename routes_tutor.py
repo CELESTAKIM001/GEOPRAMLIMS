@@ -56,12 +56,70 @@ def home():
     for a in items:
         a["n_attempts"] = db.attempts.count_documents({"assessment_id": a["_id"]})
         a["state"] = status_of(a)
-    return render_template("tutor/home.html", items=items, inst=institution_of(me), ok=institution_ok(me),
+    return render_template("tutor/home.html", items=items, inst=institution_of(me), ok=institution_ok(me), D=tutor_stats(me),
                            pending_member=me.get("membership") == "pending",
                            courses=list(db.courses.find({"tutor_id": me["_id"]}).sort("created", -1)),
                            unpaid=list(db.invoices.find({"payer_id": me["_id"], "status": "unpaid", "total": {"$gt": 0}})),
                            waiting=list(db.invoices.find({"tutor_id": me["_id"], "payer": "institution", "status": "unpaid",
                                                           "total": {"$gt": 0}})))
+
+
+def tutor_stats(me):
+    """Numbers for the tutor dashboard: students, scores, course progress, who needs attention."""
+    import statistics
+    from collections import defaultdict
+    from courses import deadline_info, item_states, percent
+    from core import to_local
+    from reports import behind, grade, passed as t_passed, pct as t_pct
+    db = get_db()
+    ts = list(db.attempts.find({"tutor_id": me["_id"], "submitted": {"$ne": None}}).sort("submitted", 1))
+    courses = list(db.courses.find({"tutor_id": me["_id"]}))
+    users = {u["_id"]: u for u in db.users.find({"_id": {"$in": list({x for c in courses for x in c.get("students", [])})}})}
+    course_rows, attention = [], []
+    for c in courses:
+        progs, done, late = [], 0, 0
+        for uid in c.get("students", []):
+            p = db.course_progress.find_one({"user_id": uid, "course_id": c["_id"]})
+            pc = percent(c, p)
+            fin = bool(p and p.get("completed_at"))
+            t = deadline_info(c, p)
+            progs.append(pc)
+            done += fin
+            is_late = behind({"done": fin, "time": t, "pct": pc})
+            late += is_late
+            u = users.get(uid)
+            if not u or fin:
+                continue
+            stuck = [it["title"] for it, st in item_states(c, p) if st.get("status") == "failed"
+                     and it.get("max_attempts") and int(st.get("attempts") or 0) >= int(it["max_attempts"])]
+            failing = [it["title"] for it, st in item_states(c, p) if st.get("status") == "failed"]
+            if is_late or stuck:
+                attention.append({"u": u, "c": c, "pct": pc, "why": "No attempts left: " + ", ".join(stuck) if stuck
+                                  else ("Time over" if t["state"] == "over" else f"Behind: {t['label']}, {pc}% done")})
+            elif failing:
+                attention.append({"u": u, "c": c, "pct": pc, "why": "Not passed yet: " + ", ".join(failing), "soft": True})
+        course_rows.append({"c": c, "enrolled": len(c.get("students", [])), "progress": statistics.mean(progs) if progs else None,
+                            "completed": done, "late": late,
+                            "certs": db.certificates.count_documents({"course_id": c["_id"], "revoked": {"$ne": True}})})
+    attention.sort(key=lambda a: a.get("soft", False))
+    months = defaultdict(list)
+    for t in ts:
+        months[to_local(t["submitted"]).strftime("%Y-%m")].append(t)
+    by_month = [{"label": to_local(g[0]["submitted"]).strftime("%b %y"), "n": len(g),
+                 "avg": statistics.mean([t_pct(t) for t in g])} for _, g in sorted(months.items())][-8:]
+    ps = [t_pct(t) for t in ts]
+    avg = statistics.mean(ps) if ps else None
+    regs = {u["reg_no"]: u["_id"] for u in db.users.find({"institution_id": me.get("institution_id"), "role": "student",
+                                                         "reg_no": {"$nin": [None, ""]}})} if me.get("institution_id") else {}
+    emails = {u["email"]: u["_id"] for u in users.values()}
+    people = {t.get("user_id") or emails.get(t.get("email")) or regs.get(t.get("reg")) or t.get("identity") for t in ts}
+    return {"students": len(users), "candidates": len(people),
+            "attempts": len(ts), "avg": avg, "grade": grade(avg),
+            "pass_rate": 100 * sum(1 for t in ts if t_passed(t)) / len(ts) if ts else None,
+            "certs": db.certificates.count_documents({"tutor_id": me["_id"], "revoked": {"$ne": True}}),
+            "completed": sum(r["completed"] for r in course_rows), "late": sum(r["late"] for r in course_rows),
+            "courses": course_rows, "attention": attention[:10], "by_month": by_month,
+            "recent": [{"t": t, "pct": t_pct(t), "passed": t_passed(t), "grade": grade(t_pct(t))} for t in reversed(ts[-8:])]}
 
 
 @bp.route("/institution", methods=["GET", "POST"])
@@ -372,13 +430,14 @@ def attempts_for(a):
 def results_csv(a, items):
     buf = io.StringIO()
     w = csv.writer(buf)
-    w.writerow(["Name", "Reg no", "Email", "Started", "Submitted", "How", "Score", "Out of", "Percent", "Violations"])
+    w.writerow(["Name", "Reg no", "Email", "Started", "Submitted", "How", "Score", "Out of", "Percent", "Violations", "Makeup"])
     from flask import current_app
     loc = current_app.jinja_env.filters["local"]
     for t in items:
         pct = round(100 * t["score"] / t["max_score"], 1) if t.get("max_score") else ""
         w.writerow([t.get("name"), t.get("reg") or "", t.get("email") or "", loc(t.get("started")), loc(t.get("submitted")),
-                    t.get("reason") or "in progress", t.get("score", ""), t.get("max_score", ""), pct, t.get("violations", 0)])
+                    t.get("reason") or "in progress", t.get("score", ""), t.get("max_score", ""), pct, t.get("violations", 0),
+                    "yes" if t.get("makeup") else ""])
     return buf.getvalue()
 
 

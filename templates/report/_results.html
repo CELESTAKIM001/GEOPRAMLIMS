@@ -1,0 +1,15 @@
+{# Results table with class comparison. Needs: rows (newest first) #}
+<div class="table-wrap"><table>
+  <thead><tr><th>Assessment</th><th class="num">Score</th><th>Grade</th><th class="num">Class avg</th><th class="num">Rank</th><th>Result</th><th>When</th></tr></thead>
+  <tbody>
+  {% for r in rows %}<tr>
+    <td>{{ r.short }} {% if r.kind %}<span class="badge badge-dark">{{ r.kind }}</span>{% endif %}{% if r.t.makeup %} <span class="badge badge-red">Makeup</span>{% endif %}{% if r.violations %} <span class="badge badge-red" title="Leaving the page, copying, etc.">{{ r.violations }} flag(s)</span>{% endif %}{% if r.course %}<br><span class="small muted">{{ r.course }}</span>{% endif %}</td>
+    <td class="num"><b>{{ r.pct|round(1) }}%</b></td>
+    <td><span class="grade g-{{ r.grade }}">{{ r.grade }}</span></td>
+    <td class="num">{% if r.class_n >= 2 %}{{ r.class_avg|round(1) }}%<span class="diff {{ 'up' if r.diff >= 0 else 'down' }}">{{ '+' if r.diff >= 0 }}{{ r.diff|round(1) }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+    <td class="num">{% if r.class_n >= 2 %}{{ r.rank }} / {{ r.class_n }}{% else %}<span class="muted">—</span>{% endif %}</td>
+    <td><span class="chip {{ 'success' if r.passed else 'failed' }}">{{ 'passed' if r.passed else 'not passed' }}</span></td>
+    <td class="small">{{ r.when|local('%d %b %Y') }}</td>
+  </tr>{% else %}<tr><td colspan="7" class="empty">No marked attempts yet.</td></tr>{% endfor %}
+  </tbody>
+</table></div>

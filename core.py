@@ -102,6 +102,9 @@ def ensure_indexes(db):
     db.invoices.create_index("number", unique=True)
     db.payments.create_index("checkout_id")
     db.courses.create_index("tutor_id")
+    db.certificates.create_index("serial", unique=True)
+    db.certificates.create_index([("user_id", 1), ("course_id", 1)])
+    db.course_progress.create_index([("user_id", 1), ("course_id", 1)])
 
 
 def oid(v):

@@ -1,0 +1,21 @@
+{% extends "email/base.html" %}
+{% block heading %}You have a makeup: {{ a.title if a else course.title }}{% endblock %}
+{% block body %}
+<p style="margin:0 0 12px">Hello {{ name.split(' ')[0] }}, your tutor has given you another chance{% if a %} to sit <b>{{ a.title }}</b> ({{ a.kind }}){% else %} at <b>{{ step }}</b> in <b>{{ course.title }}</b>{% endif %}.</p>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px">
+{% if a %}
+  <tr><td style="padding:6px 10px 6px 0;color:#777777;white-space:nowrap">Opens</td><td style="padding:6px 0"><b>{{ m.open_at|local }}</b></td></tr>
+  <tr><td style="padding:6px 10px 6px 0;color:#777777;white-space:nowrap">Closes</td><td style="padding:6px 0"><b>{{ m.close_at|local }}</b></td></tr>
+  <tr><td style="padding:6px 10px 6px 0;color:#777777;white-space:nowrap">Attempts</td><td style="padding:6px 0">{{ m.attempts }}</td></tr>
+  {% if a.time_limit %}<tr><td style="padding:6px 10px 6px 0;color:#777777;white-space:nowrap">Time limit</td><td style="padding:6px 0">{{ a.time_limit }} minutes</td></tr>{% endif %}
+  {% if a.access_mode == 'code' %}<tr><td style="padding:6px 10px 6px 0;color:#777777;white-space:nowrap">Access code</td><td style="padding:6px 0"><b>{{ a.access_code }}</b></td></tr>{% endif %}
+  <tr><td style="padding:6px 10px 6px 0;color:#777777;white-space:nowrap">Sign in with</td><td style="padding:6px 0">{{ {'code':'your full name and the same registration number as before','open':'your full name and the same registration number as before','name_list':'the same name / registration number as before'}.get(a.access_mode, 'the same email as before') }}</td></tr>
+{% else %}
+  {% if extra_days %}<tr><td style="padding:6px 10px 6px 0;color:#777777;white-space:nowrap">Extra time</td><td style="padding:6px 0">{{ extra_days }} day(s) added to your course</td></tr>{% endif %}
+  {% if lesson %}<tr><td style="padding:6px 10px 6px 0;color:#777777;white-space:nowrap">Before the quiz</td><td style="padding:6px 0">Go through the lesson again, then take the quiz.</td></tr>{% endif %}
+{% endif %}
+{% if (m and m.reason) or reason %}<tr><td style="padding:6px 10px 6px 0;color:#777777;white-space:nowrap">Note from your tutor</td><td style="padding:6px 0">{{ m.reason if m else reason }}</td></tr>{% endif %}
+</table>
+{% set href = link %}{% set label = 'Open the makeup' if a else 'Open the course' %}{% include "email/_button.html" %}
+<p style="margin:0;color:#777777;font-size:13px">Your makeup attempt follows the same exam rules: copying is blocked and leaving the page is recorded.</p>
+{% endblock %}

@@ -19,6 +19,7 @@
     {% elif not open %}
       <div class="flash flash-warn">This assessment is not open right now.</div>
     {% else %}
+      {% if makeup_only %}<div class="flash flash-warn">This assessment is closed. Only students your tutor gave a <b>makeup</b> can start it now: sign in the same way as before.</div>{% endif %}
       {% if error %}<div class="flash flash-error" role="alert">{{ error }}</div>{% endif %}
       <form method="post" class="form" autocomplete="off">
         <input type="hidden" name="_csrf" value="{{ csrf_token }}">

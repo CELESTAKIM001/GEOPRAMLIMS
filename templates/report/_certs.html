@@ -1,0 +1,5 @@
+{% if R.certs %}<ul class="cert-list">{% for c in R.certs %}
+  <li><span class="cert-ic" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="9" r="6"/><path d="M8.5 14 7 22l5-3 5 3-1.5-8"/></svg></span>
+    <span class="grow"><a href="/certificates/{{ c.serial }}"><b>{{ c.course_title }}</b></a><br><span class="small muted">{{ c.serial }} · {{ c.issued_at|local('%d %b %Y') }}{% if c.score is not none %} · {{ '%g'|format(c.score) }}% ({{ c.grade }}){% endif %}</span></span>
+    <a class="btn btn-sm btn-outline" href="/certificates/{{ c.serial }}">Open</a></li>
+{% endfor %}</ul>{% else %}<p class="empty">{{ cert_empty or 'Finish a course to get a certificate.' }}</p>{% endif %}

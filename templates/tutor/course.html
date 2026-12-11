@@ -74,8 +74,25 @@
     <form method="post" class="form"><input type="hidden" name="_csrf" value="{{ csrf_token }}"><input type="hidden" name="action" value="enrol">
       <label>One per line: <code>Full name, email, reg. no.</code><textarea name="lines" rows="3" required placeholder="Jane Wanjiku, jane@example.com, E032-01-0001/2023"></textarea></label>
       <button class="btn btn-sm btn-outline" type="submit">Enrol &amp; email login details</button></form>
-    <ul class="list scroll">{% for s in students %}{% set p = progs.get(s._id) %}<li class="row between gap"><span class="grow">{{ s.name }} <span class="small muted">{{ s.email }}</span><div class="bar" style="margin-top:4px"><span style="width: {{ pct(p) }}%"></span></div></span>
+    <ul class="list scroll">{% for s in students %}{% set p = progs.get(s._id) %}<li class="row between gap"><span class="grow"><a href="/tutor/students/{{ s._id }}">{{ s.name }}</a> <span class="small muted">{{ s.email }}</span><div class="bar" style="margin-top:4px"><span style="width: {{ pct(p) }}%"></span></div></span>
       <span class="small nowrap">{{ 'Done' if p and p.completed_at else pct(p) ~ '%' }}</span>{{ act('remove', 'Remove', 'link-btn danger', extra={'uid': s._id}) }}</li>{% else %}<li class="empty">No students yet.</li>{% endfor %}</ul>
+  </section>
+</div>
+<div class="grid2">
+  <section class="card" id="pace">
+    <h2>Duration &amp; certificate</h2>
+    <form method="post" class="form" data-pace><input type="hidden" name="_csrf" value="{{ csrf_token }}"><input type="hidden" name="action" value="pace">
+      <div class="radios">{% for k, v in PACES.items() %}<label><input type="radio" name="pace" value="{{ k }}" {% if (c.pace or 'self') == k %}checked{% endif %}> {{ v }}</label>{% endfor %}</div>
+      <div class="grid2" data-for="dates"><label>Opens<input type="datetime-local" name="start_at" value="{{ c.start_at|dtinput }}"></label><label>Closes<input type="datetime-local" name="end_at" value="{{ c.end_at|dtinput }}"></label></div>
+      <label data-for="days">Days each student gets<input type="number" name="pace_days" min="1" max="730" value="{{ c.pace_days or '' }}" placeholder="e.g. 30"></label>
+      <div class="checks"><label><input type="checkbox" name="certificate" {% if c.certificate is not defined or c.certificate %}checked{% endif %}> Give a secure certificate when a student completes every step</label></div>
+      <button class="btn btn-sm" type="submit">Save</button>
+    </form>
+    <p class="small muted">Timed courses: students see the time left on their dashboard. When time is over, quizzes and lessons close until you give extra days (on the progress page).</p>
+  </section>
+  <section class="card">
+    <h2>Certificates issued ({{ certs|length }})</h2>
+    <ul class="cert-list">{% for x in certs %}<li><span class="grow"><a href="/certificates/{{ x.serial }}"><b>{{ x.name }}</b></a><br><span class="small muted">{{ x.serial }} · {{ x.issued_at|local('%d %b %Y') }}{% if x.score is not none %} · {{ '%g'|format(x.score) }}% ({{ x.grade }}){% endif %}</span></span>{% if x.revoked %}<span class="chip failed">revoked</span>{% else %}<span class="chip success">valid</span>{% endif %}</li>{% else %}<li class="empty">None yet. Students get one when they pass every step.</li>{% endfor %}</ul>
   </section>
 </div>
 <div class="grid2">

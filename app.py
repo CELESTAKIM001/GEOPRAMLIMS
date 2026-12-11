@@ -4,6 +4,7 @@ Local:   pip install -r requirements.txt  &&  flask --app app run --debug
 Vercel:  push to GitHub, import the repo; static files are served from public/.
 """
 import os
+import re
 import secrets
 from datetime import timedelta
 from urllib.parse import urlparse
@@ -39,7 +40,10 @@ def create_app():
     from routes_inst import bp as inst_bp
     from routes_exam import bp as exam_bp
     from routes_pay import bp as pay_bp
-    for b in (auth_bp, admin_bp, tutor_bp, courses_bp, inst_bp, exam_bp, pay_bp):
+    from certificates import bp as certs_bp
+    from routes_dash import bp as dash_bp
+    from makeups import bp as makeups_bp
+    for b in (auth_bp, admin_bp, tutor_bp, courses_bp, inst_bp, exam_bp, pay_bp, certs_bp, dash_bp, makeups_bp):
         app.register_blueprint(b)
     # Secret admin path from ADMIN_ROUTE (e.g. /admintyuiopoiuytr)
     from routes_auth import admin_login
@@ -89,6 +93,13 @@ def create_app():
     def _dtinput(dt):
         d = to_local(dt)
         return d.strftime("%Y-%m-%dT%H:%M") if d else ""
+
+    @app.template_filter("phone")
+    def _phone(p):
+        p = (p or "").strip()
+        if re.fullmatch(r"254\d{9}", p):
+            p = "0" + p[3:]
+        return f"{p[:4]} {p[4:7]} {p[7:]}" if re.fullmatch(r"0\d{9}", p) else p
 
     @app.template_filter("money")
     def _money(v):

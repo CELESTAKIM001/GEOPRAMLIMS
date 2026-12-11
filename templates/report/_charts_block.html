@@ -1,0 +1,13 @@
+{% from "_charts.html" import line, pairs, columns %}
+<div class="grid2">
+  <section class="card">
+    <h2>Scores over time</h2>
+    <p class="small muted">Each dot is one attempt: black = passed, red = not passed.</p>
+    {% if R.trend %}{{ line(R.trend, title='Scores over time', mark=50) }}{% else %}<p class="empty">No marked attempts yet.</p>{% endif %}
+  </section>
+  <section class="card">
+    <h2>{{ who or 'You' }} vs class average</h2>
+    <p class="small muted">Latest tests that other students also sat (best score per student).</p>
+    {% if R.compare %}{{ pairs(R.compare, a_name=(who or 'You')) }}{% else %}<p class="empty">Shows once classmates have sat the same tests.</p>{% endif %}
+  </section>
+</div>

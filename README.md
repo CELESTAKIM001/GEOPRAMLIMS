@@ -105,6 +105,57 @@ No video hosting: lessons link to Google Drive (single videos or a zip). Courses
 
 ---
 
+### Dashboards
+
+**Students** (`/learn`) see:
+- their profile: name, reg. no., email, phone, school and approval status;
+- courses enrolled, average progress, average score with grade, pass rate, how they compare with the class average, and certificates;
+- course cards with steps passed, the next step, steps not yet passed, and time left (or "Self-paced");
+- deadlines, a scores-over-time chart, "You vs class average" bars, and results with grade, class average and rank.
+
+Students only ever see their own records plus class averages. `/account` lets anyone edit their name, phone and (students) reg. no.
+
+**Tutors** (`/tutor`) see:
+- students, marked attempts, average score, pass rate, completions/certificates and how many students are behind time;
+- a "Needs attention" list (time over, behind, no attempts left, not passed);
+- average score by month, progress per course and the latest results.
+
+`/tutor/students` lists every student in the tutor's courses. Each student page shows only that tutor's courses and tests.
+
+**School owners** (`/institution`) see:
+- **Students**: every registered student plus code/link candidates, with courses, progress, behind time, average, grade, pass rate and certificates (CSV too);
+- each student's full report;
+- **Compare**: tick 2 to 4 students to see their scores test by test on one chart, a side-by-side table against the class average, and course progress.
+
+### Makeups
+**Shared quizzes, CATs, RATs and exams.** Open an assessment, then the **Makeups** tab (or "Give makeup" on Results).
+1. Tick the students who failed (they are ticked for you) or were absent, or type their reg. no. / email.
+2. Set when the makeup opens and closes, the attempts each student gets, and an optional reason.
+3. Only those students can then start, even after the assessment closed or their attempts ran out. Everyone else stays locked.
+
+Students whose email is known get a notice with the window, the link, the access code and how to sign in. Makeup attempts carry a **Makeup** badge in results and the CSV. A student who never sat the test needs a free paid seat. Makeups can be cancelled.
+
+**Course steps.** Student progress → **Give a makeup**: pick a failed step and it reopens for everyone who failed it. You can also click "makeup" for one student.
+- They get fresh attempts and no waiting time.
+- For a lesson quiz, they go through the lesson again first.
+- If their course time is over or nearly over, extra days are added.
+- They are emailed, and the step shows "makeup" on their course page.
+
+### Course duration
+Each course is **self-paced**, uses **fixed dates** (opens and closes), or gives **N days from when each student joins**.
+- Students see the time left.
+- When time is over, lessons and quizzes close until the tutor gives extra days (course progress page → "+ days").
+- A student counts as **behind** when time is over, or when the share of time used is 25 or more points ahead of the share of work done.
+
+### Certificates
+Issued automatically when a student passes every step (can be turned off per course).
+- The result shown is the final exam score; with no exam, the average of the best quiz/CAT scores. A grade comes with it.
+- Each certificate has a random number (GP-YYYY-XXXXXXXX) and a security code: an HMAC-SHA256 signature made with `TOKEN_SECRET`.
+- The QR code opens `/certificates/verify/<number>`. Anyone can check it there without logging in. Edited records show **Not genuine**; withdrawn ones show **Revoked**.
+- Only the student, the tutor, the school owner and GEOPRAM admin can open the full certificate (A4 landscape; Print → Save as PDF).
+- The tutor or school owner can revoke a certificate with a reason, and can restore it.
+- Keep `TOKEN_SECRET` the same once certificates exist. Changing it makes every existing certificate show as not genuine.
+
 ## Run on your computer
 
 ```bash

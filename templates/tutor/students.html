@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}My students{% endblock %}
+{% block content %}
+<div class="row between wrap-row"><h1>My students</h1>
+  <form method="get" class="row gap"><input type="search" name="q" value="{{ q }}" placeholder="Name, email or reg. no." aria-label="Search"><button class="btn btn-sm" type="submit">Search</button></form></div>
+<p class="muted">Students in your courses, with their progress and scores in your courses and assessments.</p>
+<section class="card"><div class="table-wrap"><table>
+  <thead><tr><th>Student</th><th class="num">Courses</th><th style="min-width:130px">Progress</th><th class="num">Average</th><th>Grade</th><th class="num">Pass rate</th><th class="num">Certificates</th><th></th></tr></thead>
+  <tbody>{% for r in rows %}<tr>
+    <td><a href="/tutor/students/{{ r.u._id }}"><b>{{ r.u.name }}</b></a><br><span class="small muted">{{ r.u.reg_no or '' }} {{ r.u.email }}</span></td>
+    <td class="num">{{ r.courses }}</td>
+    <td><div class="bar"><span style="width: {{ r.progress|round|int }}%"></span></div><span class="small">{{ r.progress|round|int }}%</span></td>
+    <td class="num">{{ (r.avg|round(1) ~ '%') if r.avg is not none else '—' }}</td>
+    <td><span class="grade g-{{ r.grade }}">{{ r.grade }}</span></td>
+    <td class="num">{{ (r.pass_rate|round|int ~ '%') if r.pass_rate is not none else '—' }}</td>
+    <td class="num">{{ r.certs }}</td>
+    <td>{% if r.late %}<span class="chip failed">{{ r.late }} behind</span>{% endif %}</td>
+  </tr>{% else %}<tr><td colspan="8" class="empty">No students in your courses yet.</td></tr>{% endfor %}</tbody>
+</table></div></section>
+{% if others %}
+<section class="card">
+  <h2>Assessment candidates without a course</h2>
+  <p class="small muted">People who sat your shared quizzes, CATs or exams with a code or link.</p>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Name</th><th>Reg. no.</th><th class="num">Attempts</th><th class="num">Average</th><th>Grade</th><th class="num">Pass rate</th></tr></thead>
+    <tbody>{% for r in others %}<tr><td>{{ r.name }}</td><td>{{ r.reg or '—' }}</td><td class="num">{{ r.n }}</td><td class="num">{{ r.avg|round(1) }}%</td><td><span class="grade g-{{ r.grade }}">{{ r.grade }}</span></td><td class="num">{{ r.pass_rate|round|int }}%</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+{% endif %}
+{% endblock %}

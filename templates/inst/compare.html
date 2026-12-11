@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% from "_charts.html" import multiline %}
+{% block title %}Compare students{% endblock %}
+{% block content %}
+{% include "inst/_nav.html" %}
+<p class="crumbs"><a href="/institution/students">Students</a> / Compare</p>
+<h1>Compare students</h1>
+<div class="cmp-cards" style="--n: {{ people|length }}">
+{% for pp in people %}{% set s = pp.R.s %}
+  <section class="card cmp-card" style="border-top:5px solid {{ pp.color }}">
+    <a href="/institution/student?id={{ pp.ident|urlencode }}"><b>{{ pp.u.name }}</b></a>
+    <span class="small muted">{{ pp.u.reg_no or '' }} {{ pp.u.email or '' }}</span>
+    <dl class="mini">
+      <dt>Average</dt><dd>{{ (s.avg|round(1) ~ '%') if s.avg is not none else '—' }} <span class="grade g-{{ s.grade }}">{{ s.grade }}</span></dd>
+      <dt>Pass rate</dt><dd>{{ (s.pass_rate|round|int ~ '%') if s.pass_rate is not none else '—' }}</dd>
+      <dt>Best</dt><dd>{{ (s.best|round(1) ~ '%') if s.best is not none else '—' }}</dd>
+      <dt>Vs class</dt><dd>{% if s.vs_class is not none %}<span class="diff {{ 'up' if s.vs_class >= 0 else 'down' }}">{{ '+' if s.vs_class >= 0 }}{{ s.vs_class|round(1) }} pts</span>{% else %}—{% endif %}</dd>
+      <dt>Attempts</dt><dd>{{ s.n }}</dd>
+      <dt>Courses</dt><dd>{{ s.completed }} of {{ s.courses }} done</dd>
+      <dt>Certificates</dt><dd>{{ s.certificates }}</dd>
+    </dl>
+  </section>
+{% endfor %}
+</div>
+<section class="card">
+  <h2>Scores, test by test</h2>
+  <p class="small muted">Best score per test. Grey dashed line = class average.</p>
+  {% if tests %}{{ multiline(series, labels, h=300, W=1100) }}{% else %}<p class="empty">No tests yet.</p>{% endif %}
+</section>
+<section class="card">
+  <h2>Side by side</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Test</th>{% for pp in people %}<th class="num"><span class="dot" style="background:{{ pp.color }}"></span>{{ pp.u.name.split(' ')[0] }}</th>{% endfor %}<th class="num">Class avg</th></tr></thead>
+    <tbody>{% for t in tests %}{% set ti = loop.index0 %}{% set c = cls.get(t.key) or {} %}{% set row = [] %}{% for pp in people %}{% if pp.scores[ti] is not none %}{% set _ = row.append(pp.scores[ti]) %}{% endif %}{% endfor %}{% set top = row|max if row else none %}
+      <tr><td>{{ t.title }} {% if t.kind %}<span class="badge badge-dark">{{ t.kind }}</span>{% endif %}</td>
+      {% for pp in people %}{% set v = pp.scores[ti] %}<td class="num">{% if v is none %}<span class="muted">—</span>{% else %}<span class="{{ 'top' if v == top and row|length > 1 }}">{{ v|round(1) }}%</span>{% endif %}</td>{% endfor %}
+      <td class="num muted">{{ (c.avg|round(1) ~ '%') if c.avg is defined else '—' }}</td></tr>
+    {% else %}<tr><td colspan="{{ people|length + 2 }}" class="empty">No tests yet.</td></tr>{% endfor %}</tbody>
+  </table></div>
+  <p class="small muted">Bold = highest of the selected students on that test.</p>
+</section>
+{% if course_tbl %}
+<section class="card">
+  <h2>Course progress</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Course</th>{% for pp in people %}<th><span class="dot" style="background:{{ pp.color }}"></span>{{ pp.u.name.split(' ')[0] }}</th>{% endfor %}</tr></thead>
+    <tbody>{% for row in course_tbl %}<tr><td>{{ row.title }}</td>
+      {% for x in row.vals %}<td style="min-width:120px">{% if x %}<div class="bar"><span style="width: {{ x.pct }}%"></span></div><span class="small">{{ 'Completed' if x.done else x.pct ~ '%' }}{% if not x.done and x.time.mode != 'self' %} · {{ x.time.label }}{% endif %}</span>{% else %}<span class="muted small">not enrolled</span>{% endif %}</td>{% endfor %}</tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+{% endif %}
+{% endblock %}

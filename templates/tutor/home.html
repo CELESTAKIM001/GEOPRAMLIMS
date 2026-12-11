@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_charts.html" import columns %}
 {% block title %}Dashboard{% endblock %}
 {% block content %}
 <div class="welcome">
@@ -6,7 +7,7 @@
     <p class="eyebrow">{{ me.institution_name }}</p>
     <h1 style="margin-bottom:6px">Hello, {{ me.name.split(' ')[0] }}</h1>
     <p class="muted">Set a quiz, CAT, RAT or exam, pay for the candidates you need, and share it.</p>
-    <div class="row gap wrap-row"><a class="btn" href="/tutor/assessments/new">+ New assessment</a><a class="btn btn-outline" href="#courses">Courses</a>{% if me.inst_role == 'owner' %}<a class="btn btn-outline" href="/institution">Institution analytics</a>{% endif %}</div>
+    <div class="row gap wrap-row"><a class="btn" href="/tutor/assessments/new">+ New assessment</a><a class="btn btn-outline" href="/tutor/students">My students</a><a class="btn btn-outline" href="#courses">Courses</a>{% if me.inst_role == 'owner' %}<a class="btn btn-outline" href="/institution">Institution analytics</a>{% endif %}</div>
   </div>
   <img src="/static/img/tutor-setting-exam.webp" alt="" loading="lazy">
 </div>
@@ -27,6 +28,57 @@
 {% for inv in unpaid %}
 <div class="banner"><div class="grow">Invoice <b>{{ inv.number }}</b> for {{ inv.assessment_title }}{% if inv.payer == 'institution' %} (requested by {{ inv.requested_by.name }}){% endif %} is waiting: <b>{{ inv.currency }} {{ inv.total|money }}</b></div><a class="btn btn-sm" href="/tutor/invoices/{{ inv._id }}#pay">Pay with M-Pesa</a></div>
 {% endfor %}
+
+<div class="stats stats-6">
+  <div class="stat"><span>Students in courses</span><b>{{ D.students }}</b><small>{{ D.candidates }} candidate(s) sat your tests</small></div>
+  <div class="stat"><span>Marked attempts</span><b>{{ D.attempts }}</b><small>quizzes, CATs, RATs, exams</small></div>
+  <div class="stat"><span>Average score</span><b>{{ (D.avg|round(1) ~ '%') if D.avg is not none else '—' }}</b><small>grade {{ D.grade }}</small></div>
+  <div class="stat"><span>Pass rate</span><b>{{ (D.pass_rate|round|int ~ '%') if D.pass_rate is not none else '—' }}</b><small>all attempts</small></div>
+  <div class="stat"><span>Course completions</span><b>{{ D.completed }}</b><small>{{ D.certs }} certificate(s) issued</small></div>
+  <div class="stat {{ 'down' if D.late }}"><span>Behind time</span><b>{{ D.late }}</b><small>student-course(s)</small></div>
+</div>
+
+<div class="grid2">
+  <section class="card">
+    <h2>Needs attention</h2>
+    {% if D.attention %}<ul class="attn">{% for a in D.attention %}
+      <li class="{{ 'soft' if a.soft }}"><span class="grow"><a href="/tutor/students/{{ a.u._id }}"><b>{{ a.u.name }}</b></a> <span class="small muted">· {{ a.c.title }}</span><br><span class="small">{{ a.why }}</span></span>
+        <a class="btn btn-sm btn-outline" href="/tutor/courses/{{ a.c._id }}/progress">Open</a></li>{% endfor %}</ul>
+    {% else %}<p class="empty">Nobody is stuck or behind. 👍</p>{% endif %}
+  </section>
+  <section class="card">
+    <h2>Average score by month</h2>
+    {% if D.by_month %}{{ columns(D.by_month, key='avg', unit='%', maxv=100, title='Average score by month', h=230) }}{% else %}<p class="empty">Shows once students sit your tests.</p>{% endif %}
+  </section>
+</div>
+
+{% if D.courses %}
+<section class="card">
+  <div class="row between wrap-row"><h2>Course progress</h2><a class="small" href="/tutor/students">All students →</a></div>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Course</th><th>Duration</th><th class="num">Enrolled</th><th style="min-width:140px">Average progress</th><th class="num">Completed</th><th class="num">Behind</th><th class="num">Certificates</th><th></th></tr></thead>
+    <tbody>{% for r in D.courses %}<tr>
+      <td><a href="/tutor/courses/{{ r.c._id }}"><b>{{ r.c.title }}</b></a><br><span class="small muted">{{ r.c.code or '' }} {{ '' if r.c.published else '· draft' }}</span></td>
+      <td class="small">{% if r.c.pace == 'dates' %}{{ r.c.start_at|local('%d %b') }} – {{ r.c.end_at|local('%d %b %Y') }}{% elif r.c.pace == 'days' %}{{ r.c.pace_days }} days each{% else %}Self-paced{% endif %}</td>
+      <td class="num">{{ r.enrolled }}</td>
+      <td>{% if r.progress is not none %}<div class="bar"><span style="width: {{ r.progress|round|int }}%"></span></div><span class="small">{{ r.progress|round|int }}%</span>{% else %}<span class="muted small">—</span>{% endif %}</td>
+      <td class="num">{{ r.completed }}</td><td class="num">{% if r.late %}<b style="color:var(--red)">{{ r.late }}</b>{% else %}0{% endif %}</td><td class="num">{{ r.certs }}</td>
+      <td><a class="btn btn-sm btn-outline" href="/tutor/courses/{{ r.c._id }}/progress">Progress</a></td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+{% endif %}
+
+{% if D.recent %}
+<section class="card">
+  <h2>Latest results</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Student</th><th>Test</th><th class="num">Score</th><th>Grade</th><th>Result</th><th>When</th></tr></thead>
+    <tbody>{% for r in D.recent %}<tr><td>{% if r.t.user_id %}<a href="/tutor/students/{{ r.t.user_id }}">{{ r.t.name }}</a>{% else %}{{ r.t.name }}{% endif %}<br><span class="small muted">{{ r.t.reg or '' }}</span></td>
+      <td>{{ r.t.title }} <span class="badge badge-dark">{{ r.t.kind }}</span></td><td class="num"><b>{{ r.pct|round(1) }}%</b></td><td><span class="grade g-{{ r.grade }}">{{ r.grade }}</span></td>
+      <td><span class="chip {{ 'success' if r.passed else 'failed' }}">{{ 'passed' if r.passed else 'not passed' }}</span></td><td class="small">{{ r.t.submitted|local('%d %b, %H:%M') }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+{% endif %}
 
 <section class="card">
   <div class="row between wrap-row"><h2>Assessments</h2><a class="btn btn-sm btn-outline" href="/tutor/assessments/new">+ New</a></div>

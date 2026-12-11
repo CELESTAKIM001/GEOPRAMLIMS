@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% from "report/_profile.html" import profile %}
+{% block title %}My profile{% endblock %}
+{% block content %}
+{% call profile(me, inst) %}<a class="btn btn-sm btn-light" href="{{ '/learn' if me.role == 'student' else '/tutor' }}">Dashboard</a>{% endcall %}
+<div class="grid2">
+  <section class="card">
+    <h2>Profile details</h2>
+    <form method="post" class="form">
+      <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+      <label>Full name (as it should appear on certificates)<input name="name" value="{{ me.name }}" required autocomplete="name"></label>
+      {% if me.role == 'student' %}<label>Registration / admission number<input name="reg_no" value="{{ me.reg_no or '' }}" required></label>{% endif %}
+      <label>Phone{{ ' (optional)' if me.role == 'student' }}<input type="tel" name="phone" value="{{ me.phone|phone }}" placeholder="0712 345 678" autocomplete="tel"></label>
+      <label>Email<input value="{{ me.email }}" disabled></label>
+      <p class="small muted" style="margin-top:-6px">Your email is your login and cannot be changed here.</p>
+      <button class="btn" type="submit">Save profile</button>
+    </form>
+  </section>
+  <section class="card">
+    <h2>Account</h2>
+    <table class="kv"><tbody>
+      <tr><th>Role</th><td>{{ 'Student' if me.role == 'student' else ('School owner' if me.inst_role == 'owner' else 'Tutor') }}</td></tr>
+      <tr><th>{{ 'School' if me.role == 'student' else 'Institution' }}</th><td>{{ inst.name if inst else '—' }}</td></tr>
+      {% if inst and inst.code and me.inst_role == 'owner' %}<tr><th>School code</th><td><code>{{ inst.code }}</code></td></tr>{% endif %}
+      <tr><th>Status</th><td>{{ {'pending':'Waiting for approval','rejected':'Not approved'}.get(me.membership, 'Active') }}</td></tr>
+      <tr><th>Email confirmed</th><td>{{ 'Yes' if me.email_verified else 'No' }}</td></tr>
+      <tr><th>Member since</th><td>{{ me.created|local('%d %B %Y') }}</td></tr>
+    </tbody></table>
+    <a class="btn btn-outline btn-sm" href="/account/password">Change password</a>
+  </section>
+</div>
+{% endblock %}

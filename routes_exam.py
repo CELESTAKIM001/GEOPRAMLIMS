@@ -84,13 +84,17 @@ def start_attempt(a, name, email, reg, ident):
             random.shuffle(cs)
         order["c"][q["id"]] = cs
     start = now()
+    from makeups import use_makeup
+    m = use_makeup(a, ident)
+    close = m["close_at"] if m else a.get("close_at")
     deadline = start + timedelta(minutes=a["time_limit"]) if a.get("time_limit") else None
-    if a.get("close_at") and (deadline is None or a["close_at"] < deadline):
-        deadline = a["close_at"]
+    if close and (deadline is None or close < deadline):
+        deadline = close
     t = {"token": secrets.token_urlsafe(24), "assessment_id": a["_id"], "name": name or email, "email": email or None,
          "institution_id": a.get("institution_id"), "tutor_id": a.get("tutor_id"), "kind": a.get("kind"),
          "title": a.get("title"),
          "reg": reg or None, "identity": ident, "started": start, "deadline": deadline, "submitted": None,
+         "makeup_id": m["_id"] if m else None, "makeup": bool(m),
          "order": order, "answers": {}, "violations": 0, "logs": [], "takeover": False,
          "ip": request.headers.get("X-Forwarded-For", request.remote_addr), "ua": request.headers.get("User-Agent", "")[:300]}
     get_db().attempts.insert_one(t)
@@ -103,8 +107,6 @@ def check_entry(a, f):
     name, reg, email = f.get("name", "").strip(), f.get("reg_no", "").strip(), f.get("email", "").strip().lower()
     allowed = set(a.get("allowed") or [])
     mode = a.get("access_mode", "code")
-    if not is_open(a):
-        return "This assessment is not open right now.", name, email, reg, None
     if mode == "code":
         if norm(f.get("code")) != norm(a.get("access_code")):
             return "Wrong access code.", name, email, reg, None
@@ -147,8 +149,13 @@ def gatekeep(a, ident):
             return None, redirect(url_for("exam.take", token=t["token"]))
         return ("An attempt is already running for this candidate on another device. "
                 "If your device failed, ask your tutor to allow you to continue here."), None
-    if len(tries) >= int(a.get("max_attempts") or 1):
-        return "You have used all your attempts.", None
+    from makeups import use_makeup
+    m = use_makeup(a, ident, tries)
+    if not m:
+        if not is_open(a):
+            return "This assessment is not open right now.", None
+        if sum(1 for x in tries if not x.get("makeup_id")) >= int(a.get("max_attempts") or 1):
+            return "You have used all your attempts.", None
     if not seats_left(a, ident):
         return "This assessment has reached the number of candidates it was set up for. Tell your tutor.", None
     return None, None
@@ -175,7 +182,11 @@ def entry(slug):
                 flash(err or f"We sent a 6-digit code to {email}.", "warn" if err else "ok")
                 return redirect(url_for("exam.verify", slug=slug))
             return start_attempt(a, name, email, reg, ident)
-    return render_template("exam/entry.html", a=a, error=error, seb_ok=seb_ok, open=is_open(a), total=a_total(a))
+    from makeups import has_open_makeups
+    open_ = is_open(a)
+    makeup_only = not open_ and has_open_makeups(a)
+    return render_template("exam/entry.html", a=a, error=error, seb_ok=seb_ok, open=open_ or makeup_only,
+                           makeup_only=makeup_only, total=a_total(a))
 
 
 @bp.route("/a/<slug>/verify", methods=["GET", "POST"])
@@ -193,8 +204,8 @@ def verify(slug):
             error, resp = gatekeep(a, p["ident"])
             if resp:
                 return resp
-            if error or not is_open(a):
-                flash(error or "This assessment is not open right now.", "error")
+            if error:
+                flash(error, "error")
                 return redirect(url_for("exam.entry", slug=slug))
             return start_attempt(a, p["name"], p["email"], p["reg"], p["ident"])
     return render_template("auth/otp.html", email=p["email"], heading=f"Confirm your email for {a['title']}",

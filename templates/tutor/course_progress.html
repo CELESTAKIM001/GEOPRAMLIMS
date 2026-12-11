@@ -3,18 +3,36 @@
 {% block content %}
 <p class="crumbs"><a href="/tutor/courses/{{ c._id }}">{{ c.title }}</a> / Student progress</p>
 <div class="row between wrap-row"><h1>Student progress</h1><a class="btn btn-sm btn-outline" href="?csv=1">Download CSV</a></div>
+{% if failed_steps %}
+<section class="card makeup-card">
+  <h2>Give a makeup</h2>
+  <form method="post" action="/tutor/courses/{{ c._id }}/makeup" class="form">
+    <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+    <div class="grid2">
+      <label>Step<select name="iid">{% for it, nf in failed_steps %}<option value="{{ it.id }}">{{ it.title }} · {{ nf }} failed</option>{% endfor %}</select></label>
+      <label>Extra days if their time is over or nearly over<input type="number" name="days" min="0" max="60" value="3"></label>
+    </div>
+    <label>Note to students (optional)<input name="reason" maxlength="200" placeholder="e.g. Revise lessons 2 and 3 first"></label>
+    <div class="checks"><label><input type="checkbox" name="notify" checked> Email the students</label></div>
+    <button class="btn btn-sm" type="submit">Give makeup to everyone who failed this step</button>
+  </form>
+  <p class="small muted">They get fresh attempts and no waiting time. For a lesson quiz they go through the lesson again first. Use "makeup" in the table for one student.</p>
+</section>
+{% endif %}
 <section class="card"><div class="table-wrap"><table class="report">
-  <thead><tr><th>Student</th><th>Progress</th>{% for it in c['items'] %}<th title="{{ it.title }}">{{ loop.index }}<br><span class="small muted">{{ KINDS[it.kind] }}</span></th>{% endfor %}</tr></thead>
+  <thead><tr><th>Student</th><th>Progress</th>{% if c.pace and c.pace != 'self' %}<th>Time</th>{% endif %}{% for it in c['items'] %}<th title="{{ it.title }}">{{ loop.index }}<br><span class="small muted">{{ KINDS[it.kind] }}</span></th>{% endfor %}</tr></thead>
   <tbody>{% for r in rows %}
-    <tr><td><b>{{ r.s.name }}</b><br><span class="small muted">{{ r.s.reg_no or r.s.email }}</span></td>
+    <tr><td><a href="/tutor/students/{{ r.s._id }}"><b>{{ r.s.name }}</b></a><br><span class="small muted">{{ r.s.reg_no or r.s.email }}</span>{% if r.cert %}<br><a class="small" href="/certificates/{{ r.cert.serial }}">{{ 'Certificate (revoked)' if r.cert.revoked else 'Certificate' }}</a>{% endif %}</td>
       <td style="min-width:120px"><div class="bar"><span style="width: {{ r.pct }}%"></span></div><span class="small">{{ 'Completed' if r.p and r.p.completed_at else r.pct ~ '%' }}</span></td>
+      {% if c.pace and c.pace != 'self' %}<td class="small" style="min-width:150px">{% if r.p and r.p.completed_at %}—{% else %}<span class="tlabel time-{{ r.time.state }}">{{ r.time.label }}</span>{% if r.time.extra_days %}<br>+{{ r.time.extra_days }} day(s) given{% endif %}
+        {% if r.p %}<form method="post" action="/tutor/courses/{{ c._id }}/extend/{{ r.s._id }}" class="row gap" style="margin-top:4px"><input type="hidden" name="_csrf" value="{{ csrf_token }}"><input type="number" name="days" min="1" max="365" value="7" style="width:64px;min-height:32px" aria-label="Extra days"><button class="link-btn" type="submit">+ days</button></form>{% endif %}{% endif %}</td>{% endif %}
       {% for it, st in r.states %}
         <td class="cell {{ 'done' if st.status == 'passed' else ('part' if st.status == 'failed' else '') }}" title="{{ it.title }}">
-          {% if st.status == 'passed' %}✓{% if st.best %} {{ st.best|round|int }}%{% endif %}{% elif st.status == 'failed' %}✗ {{ st.last_pct|round|int }}%<br>
-            <form method="post" action="/tutor/courses/{{ c._id }}/reset/{{ r.s._id }}/{{ it.id }}" class="inline"><input type="hidden" name="_csrf" value="{{ csrf_token }}"><button class="link-btn" type="submit" style="font-size:.72rem">reset</button></form>
-          {% elif st.locked %}<span class="muted">·</span>{% else %}open{% endif %}</td>
+          {% if st.status == 'passed' %}✓{% if st.best %} {{ st.best|round|int }}%{% endif %}{% if st.makeups %}<br><span class="small">makeup</span>{% endif %}{% elif st.status == 'failed' %}✗ {{ st.last_pct|round|int }}%<br>
+            <form method="post" action="/tutor/courses/{{ c._id }}/reset/{{ r.s._id }}/{{ it.id }}" class="inline"><input type="hidden" name="_csrf" value="{{ csrf_token }}"><button class="link-btn" type="submit" style="font-size:.72rem">makeup</button></form>
+          {% elif st.locked %}<span class="muted">·</span>{% else %}{{ 'makeup open' if st.makeup else 'open' }}{% endif %}</td>
       {% endfor %}</tr>
-  {% else %}<tr><td colspan="{{ c['items']|length + 2 }}" class="empty">No students enrolled.</td></tr>{% endfor %}</tbody>
+  {% else %}<tr><td colspan="{{ c['items']|length + 3 }}" class="empty">No students enrolled.</td></tr>{% endfor %}</tbody>
 </table></div>
-<p class="small muted">✓ passed (best score) · ✗ last attempt not passed · open = available now · · = still locked. "reset" gives a student fresh attempts.</p></section>
+<p class="small muted">✓ passed (best score) · ✗ last attempt not passed · open = available now · · = still locked. "makeup" gives one student fresh attempts, emails them, and adds 3 days if their time is over.</p></section>
 {% endblock %}

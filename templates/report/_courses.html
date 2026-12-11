@@ -1,0 +1,30 @@
+{# Course cards. Needs: R, behind; link_course (bool: student links) #}
+<div class="cards">
+{% for x in R.courses %}{% set t = x.time %}{% set late = behind(x) %}
+  <div class="tile course-tile{{ ' is-late' if late }}">
+    <div class="row between gap"><b>{% if link_course %}<a href="/learn/course/{{ x.c._id }}">{{ x.c.title }}</a>{% else %}{{ x.c.title }}{% endif %}</b>
+      <span class="chip {{ 'success' if x.done else ('failed' if t.state == 'over' else 'pending') }}">{{ 'Completed' if x.done else x.pct ~ '%' }}</span></div>
+    <span class="small muted">{{ x.c.code or '' }}{{ ' · ' if x.c.code }}{{ x.c.tutor_name }}{% if x.enrolled %} · joined {{ x.enrolled|local('%d %b %Y') }}{% endif %}</span>
+    <div class="bar"><span style="width: {{ x.pct }}%"></span></div>
+    <div class="row between small"><span>{{ x.done_n }} of {{ x.steps }} steps passed</span>{% if x.avg is not none %}<span>avg {{ x.avg|round|int }}%</span>{% endif %}</div>
+    {% if not x.done %}
+      <div class="timebox time-{{ t.state }}">
+        <span class="ic" aria-hidden="true">{% if t.mode == 'self' %}∞{% else %}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>{% endif %}</span>
+        <span class="grow"><b>{{ t.label }}</b>{% if t.end and t.state == 'running' %}<span class="small"> · ends {{ t.end|local('%d %b %Y, %H:%M') }}</span>{% endif %}{% if t.extra_days %}<span class="small"> · +{{ t.extra_days }} extra day(s)</span>{% endif %}</span>
+      </div>
+      {% if t.used_pct is not none %}<div class="dualbar" title="Time used vs work done"><span class="tu" style="width: {{ [t.used_pct, 100]|min }}%"></span><span class="wd" style="width: {{ x.pct }}%"></span></div>
+        <div class="small muted">Time used {{ [t.used_pct, 100]|min }}% · work done {{ x.pct }}%{% if late %} · <b style="color:var(--red)">behind</b>{% endif %}</div>{% endif %}
+      {% if x.next %}<span class="small">Next: <b>{{ x.next.title }}</b> ({{ x.next_kind }})</span>{% endif %}
+      {% if x.failed %}<span class="small" style="color:var(--red-dark)">Not passed yet: {{ x.failed|join(', ') }}</span>{% endif %}
+    {% else %}
+      <span class="small">Completed {{ x.p.completed_at|local('%d %b %Y') }}</span>
+    {% endif %}
+    <div class="row gap wrap-row">
+      {% if link_course %}<a class="btn btn-sm" href="/learn/course/{{ x.c._id }}">{{ 'Review' if x.done else ('Continue' if x.pct else 'Start') }}</a>{% endif %}
+      {% if x.cert %}<a class="btn btn-sm btn-outline" href="/certificates/{{ x.cert.serial }}">Certificate</a>{% endif %}
+    </div>
+  </div>
+{% else %}
+  <div class="card empty-art" style="grid-column:1/-1"><img src="/static/img/empty-state.webp" alt=""><p class="muted">{{ empty_text or 'No courses yet.' }}</p></div>
+{% endfor %}
+</div>

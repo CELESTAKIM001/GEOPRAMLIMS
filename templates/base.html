@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/static/css/style.css?v=3">
+<link rel="stylesheet" href="/static/css/style.css?v=4">
 <noscript><style>.toast{opacity:1;transform:none}</style></noscript>
 {% block head %}{% endblock %}
 </head>
@@ -36,18 +36,19 @@
     {% if is_admin %}<a href="/admin">Admin</a>{% endif %}
     {% if me and me.role == 'tutor' %}
       <a href="/tutor">Dashboard</a>
+      <a href="/tutor/students">Students</a>
       <a href="/tutor/invoices">Invoices</a>
       {% if me.inst_role == 'owner' %}<a href="/institution">Analytics</a>{% endif %}
       <a href="/tutor/institution">Institution</a>
     {% elif me %}
-      <a href="/learn">My courses</a>
+      <a href="/learn">My dashboard</a>
     {% elif not is_admin %}
       <a href="/#how">How it works</a>
       <a href="/pricing">Pricing</a>
       <a href="/login">Log in</a>
     {% endif %}
     {% if me %}
-      <a href="/account/password" class="muted-link">{{ me.name.split(' ')[0] }}</a>
+      <a href="/account" class="muted-link">{{ me.name.split(' ')[0] }}</a>
       <a href="/logout" class="btn btn-sm btn-light">Log out</a>
     {% elif not is_admin %}
       <a href="/register" class="btn btn-sm btn-light">Sign up</a>
@@ -68,7 +69,7 @@
 </main>
 
 <footer class="foot">© GEOPRAM TECHNOLOGIES · GEOPRAM LIMS{% if contact_email %} · <a href="mailto:{{ contact_email }}">{{ contact_email }}</a>{% endif %}</footer>
-<script src="/static/js/ui.js?v=3"></script>
+<script src="/static/js/ui.js?v=4"></script>
 {% block scripts %}{% endblock %}
 </body>
 </html>

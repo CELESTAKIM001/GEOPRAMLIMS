@@ -2,21 +2,29 @@
 {% block title %}Students · {{ inst.name }}{% endblock %}
 {% block content %}
 <p class="eyebrow">{{ inst.name }}</p>
-<h1>Student performance</h1>
+<h1>Students</h1>
 {% include "inst/_nav.html" %}
 <form method="get" class="row gap wrap-row">
   <input name="q" value="{{ request.args.get('q','') }}" placeholder="Search name, reg. no. or email" class="grow" aria-label="Search">
-  <select name="sort" aria-label="Sort">{% for k, l in [('avg','Highest average'),('n','Most attempts'),('last','Most recent'),('name','Name A–Z')] %}<option value="{{ k }}" {% if sort == k %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+  <select name="sort" aria-label="Sort">{% for k, l in [('avg','Highest average'),('progress','Most course progress'),('late','Behind time first'),('n','Most attempts'),('last','Most recent'),('name','Name A–Z')] %}<option value="{{ k }}" {% if sort == k %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
   <button class="btn btn-outline" type="submit">Apply</button>
   <a class="btn btn-outline" href="?csv=1&sort={{ sort }}&q={{ request.args.get('q','') }}">CSV</a>
 </form>
+<form method="get" action="/institution/compare" data-compare>
+<div class="row between wrap-row compare-bar"><span class="small muted">Tick 2 to 4 students to compare their scores, grades and course progress.</span><button class="btn btn-sm" type="submit" data-compare-go>Compare selected</button></div>
 <section class="card"><div class="table-wrap"><table>
-  <thead><tr><th>Student</th><th class="num">Attempts</th><th class="num">Passed</th><th>Average</th><th class="num">Best</th><th>Last activity</th></tr></thead>
+  <thead><tr><th class="tick"><span class="sr">Compare</span></th><th>Student</th><th class="num">Courses</th><th style="min-width:120px">Progress</th><th style="min-width:140px">Average</th><th>Grade</th><th class="num">Pass rate</th><th class="num">Cert.</th><th>Last activity</th></tr></thead>
   <tbody>{% for r in rows %}
-    <tr><td><a href="/institution/student?id={{ r.id|urlencode }}"><b>{{ r.name }}</b></a><br><span class="small muted">{{ r.reg or '' }} {{ r.email or '' }}</span></td>
-      <td class="num">{{ r.n }}</td><td class="num">{{ r.passed }}</td>
-      <td style="min-width:150px"><div class="bar"><span style="width: {{ r.avg|round|int }}%"></span></div><span class="small">{{ r.avg|round(1) }}%</span></td>
-      <td class="num">{{ r.best|round(1) }}%</td><td class="small">{{ r.last|local }}</td></tr>
-  {% else %}<tr><td colspan="6"><div class="empty-art"><img src="/static/img/empty-state.webp" alt=""><p class="muted">No results yet.</p></div></td></tr>{% endfor %}</tbody>
+    <tr><td class="tick"><input type="checkbox" name="id" value="{{ r.id }}" aria-label="Compare {{ r.name }}" {% if request.args.get('pick') == r.id %}checked{% endif %}></td>
+      <td><a href="/institution/student?id={{ r.id|urlencode }}"><b>{{ r.name }}</b></a>{% if not r.account %} <span class="badge">no account</span>{% endif %}<br><span class="small muted">{{ r.reg or '' }} {{ r.email or '' }}</span></td>
+      <td class="num">{{ r.courses }}{% if r.completed %}<br><span class="small muted">{{ r.completed }} done</span>{% endif %}</td>
+      <td>{% if r.progress is not none %}<div class="bar"><span style="width: {{ r.progress|round|int }}%"></span></div><span class="small">{{ r.progress|round|int }}%{% if r.late %} · <b style="color:var(--red)">{{ r.late }} behind</b>{% endif %}</span>{% else %}<span class="muted small">—</span>{% endif %}</td>
+      <td>{% if r.avg is not none %}<div class="bar"><span style="width: {{ r.avg|round|int }}%"></span></div><span class="small">{{ r.avg|round(1) }}% · {{ r.n }} attempt(s)</span>{% else %}<span class="muted small">no attempts</span>{% endif %}</td>
+      <td><span class="grade g-{{ r.grade }}">{{ r.grade }}</span></td>
+      <td class="num">{{ (r.pass_rate|round|int ~ '%') if r.pass_rate is not none else '—' }}</td>
+      <td class="num">{{ r.certs }}</td>
+      <td class="small">{{ r.last|local('%d %b %Y') if r.last else '—' }}</td></tr>
+  {% else %}<tr><td colspan="9"><div class="empty-art"><img src="/static/img/empty-state.webp" alt=""><p class="muted">No students yet. Share your school code so students can sign up.</p></div></td></tr>{% endfor %}</tbody>
 </table></div></section>
+</form>
 {% endblock %}

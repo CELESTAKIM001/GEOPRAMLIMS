@@ -39,3 +39,35 @@
   {% endfor %}
 </svg>
 {%- endmacro %}
+
+{# Paired bars: a = this student (red), b = class average (black). #}
+{% macro pairs(data, a_name='You', b_name='Class average') -%}
+<div class="pairs">
+  <div class="legend"><span><i class="k-a"></i>{{ a_name }}</span><span><i class="k-b"></i>{{ b_name }}</span></div>
+{% for d in data %}
+  <div class="pair"><span class="lab" title="{{ d.label }}">{{ d.label }}</span>
+    <div class="trks">
+      <span class="trk"><span class="a" style="width: {{ (d.a or 0)|round(1) }}%"></span><em>{{ (d.a or 0)|round|int }}%</em></span>
+      <span class="trk"><span class="b" style="width: {{ (d.b or 0)|round(1) }}%"></span><em>{{ (d.b or 0)|round|int }}%</em></span>
+    </div></div>
+{% endfor %}
+</div>
+{%- endmacro %}
+
+{# Several lines on one chart (scores %, x = test). series: [{name, color, pts:[v or None,...]}], labels: [...] #}
+{% macro multiline(series, labels, h=230, W=640) -%}
+{% set n = labels|length %}{% set pad = 34 %}
+{% set step = ((W - pad*2) / (n - 1)) if n > 1 else 0 %}
+<svg viewBox="0 0 {{ W }} {{ h + 40 }}" width="100%" role="img" aria-label="Scores compared" class="chart">
+  {% for g in [0, 25, 50, 75, 100] %}{% set y = h - g / 100 * (h - 16) %}
+    <line x1="{{ pad }}" y1="{{ y }}" x2="{{ W - pad }}" y2="{{ y }}" stroke="#EEE"/><text x="{{ pad - 6 }}" y="{{ y + 4 }}" text-anchor="end" font-size="10" fill="#777">{{ g }}%</text>
+  {% endfor %}
+  {% for s in series %}
+    {% set pts = [] %}{% for v in s.pts %}{% if v is not none %}{% set _ = pts.append((pad + (loop.index0 * step if n > 1 else (W - pad*2)/2))|string ~ ',' ~ (h - v / 100 * (h - 16))|string) %}{% endif %}{% endfor %}
+    <polyline fill="none" stroke="{{ s.color }}" stroke-width="2.6" stroke-linejoin="round" {% if s.dash %}stroke-dasharray="5 4"{% endif %} points="{{ pts|join(' ') }}"/>
+    {% for v in s.pts %}{% if v is not none %}<circle cx="{{ pad + (loop.index0 * step if n > 1 else (W - pad*2)/2) }}" cy="{{ h - v / 100 * (h - 16) }}" r="4" fill="{{ s.color }}" stroke="#fff" stroke-width="1.5"><title>{{ s.name }} · {{ labels[loop.index0] }}: {{ v|round(1) }}%</title></circle>{% endif %}{% endfor %}
+  {% endfor %}
+  {% for l in labels %}{% if n <= 10 or loop.index0 % ((n // 8) + 1) == 0 %}<text x="{{ pad + (loop.index0 * step if n > 1 else (W - pad*2)/2) }}" y="{{ h + 18 }}" text-anchor="middle" font-size="10" fill="#555">{{ l[:14] }}</text>{% endif %}{% endfor %}
+</svg>
+<div class="legend">{% for s in series %}<span><i style="background:{{ s.color }}"></i>{{ s.name }}</span>{% endfor %}</div>
+{%- endmacro %}

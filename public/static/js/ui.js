@@ -126,4 +126,32 @@
     });
   }
   seg.forEach(function (r) { r.addEventListener("change", segSync); }); if (seg.length) segSync();
+
+  // course duration form: show only the fields for the chosen pace
+  document.querySelectorAll("form[data-pace]").forEach(function (f) {
+    function sync() {
+      var v = (f.querySelector("input[name=pace]:checked") || {}).value || "self";
+      f.querySelectorAll("[data-for]").forEach(function (el) { el.hidden = el.getAttribute("data-for") !== v; });
+    }
+    f.addEventListener("change", sync); sync();
+  });
+  // compare picker: at most 4 students
+  document.querySelectorAll("form[data-compare]").forEach(function (f) {
+    var btn = f.querySelector("[data-compare-go]");
+    function sync() {
+      var n = f.querySelectorAll("input[name=id]:checked").length;
+      if (btn) { btn.disabled = n < 2 || n > 4; btn.textContent = "Compare selected (" + n + ")"; }
+    }
+    f.addEventListener("change", sync); sync();
+  });
+
+  // makeup picker shortcuts
+  document.querySelectorAll("[data-pick]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var k = b.getAttribute("data-pick"), f = b.closest("form");
+      f.querySelectorAll("input[name=ident]").forEach(function (c) {
+        if (k === "none") c.checked = false; else if (c.getAttribute("data-kind") === k) c.checked = true;
+      });
+    });
+  });
 })();

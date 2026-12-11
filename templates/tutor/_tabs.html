@@ -14,5 +14,6 @@
   <a href="/tutor/assessments/{{ a._id }}/billing" class="{{ 'on' if ep == 'tutor.billing' }}">Billing</a>
   <a href="/tutor/assessments/{{ a._id }}/share" class="{{ 'on' if ep == 'tutor.share' }}">Link &amp; QR</a>
   <a href="/tutor/assessments/{{ a._id }}/results" class="{{ 'on' if ep in ('tutor.results','tutor.attempt') }}">Results</a>
+  <a href="/tutor/assessments/{{ a._id }}/makeup" class="{{ 'on' if ep == 'makeups.assessment_makeup' }}">Makeups</a>
   <a href="/tutor/assessments/{{ a._id }}/analysis" class="{{ 'on' if ep == 'tutor.analysis' }}">Analysis{% if not a.paid_analysis %} <span class="small">(add-on)</span>{% endif %}</a>
 </nav>

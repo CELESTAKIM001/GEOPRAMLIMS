@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Makeups · {{ a.title }}{% endblock %}
+{% block content %}
+{% include "tutor/_tabs.html" %}
+<div class="grid2">
+<section class="card span2">
+  <h2>Give a makeup</h2>
+  <p class="muted small">Pick the students who failed or missed it. Only they can sit it again, inside the window you set, even if the assessment has closed or they used their attempts. The makeup attempt is marked <b>Makeup</b> in the results.</p>
+  {% if not a.paid_base %}<div class="banner warn">Pay for this assessment first.</div>{% endif %}
+  <form method="post" class="form">
+    <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+    <div class="row between wrap-row"><b>Students</b>
+      <span class="row gap small"><button type="button" class="link-btn" data-pick="failed">Tick all who failed</button><button type="button" class="link-btn" data-pick="absent">Tick all absent</button><button type="button" class="link-btn" data-pick="none">Clear</button></span></div>
+    <div class="table-wrap"><table>
+      <thead><tr><th class="tick"></th><th>Student</th><th class="num">Attempts</th><th class="num">Best</th><th>Status</th></tr></thead>
+      <tbody>{% for r in rows %}
+        <tr><td class="tick"><input type="checkbox" name="ident" value="{{ r.ident }}" data-kind="{{ 'failed' if r.failed else ('absent' if r.absent else 'passed') }}" {% if r.failed %}checked{% endif %} aria-label="{{ r.name }}"></td>
+          <td><b>{{ r.name }}</b><br><span class="small muted">{{ r.reg or '' }} {{ r.email or '' }}</span></td>
+          <td class="num">{{ r.n }}</td>
+          <td class="num">{{ (r.best|round(1) ~ '%') if r.best is not none else '—' }}</td>
+          <td>{% if r.absent %}<span class="chip pending">absent</span>{% elif r.failed %}<span class="chip failed">below {{ pass_mark|round|int }}%</span>{% elif r.best is none %}<span class="chip draft">not finished</span>{% else %}<span class="chip success">passed</span>{% endif %}</td></tr>
+      {% else %}<tr><td colspan="5" class="empty">Nobody has sat it yet. Add students below.</td></tr>{% endfor %}</tbody>
+    </table></div>
+    <label>Others who missed it (one per line: reg. no. or email, as they would sign in)<textarea name="extra" rows="2" placeholder="MTC/GIS/031/26&#10;kevin@example.com"></textarea></label>
+    <div class="grid2">
+      <label>Makeup opens<input type="datetime-local" name="open_at" value="{{ default_open|dtinput }}" required></label>
+      <label>Makeup closes<input type="datetime-local" name="close_at" value="{{ default_close|dtinput }}" required></label>
+      <label>Attempts each<input type="number" name="attempts" min="1" max="5" value="1"></label>
+      <label>Reason / note to students (optional)<input name="reason" maxlength="200" placeholder="e.g. Missed CAT 1 because of the field trip"></label>
+    </div>
+    <div class="checks"><label><input type="checkbox" name="notify" checked> Email each student the window, link and how to sign in (where their email is known)</label></div>
+    <p class="small muted">Students who never sat it each need a free paid seat ({{ seats_free }} left). Buy more seats on the Billing tab if needed.</p>
+    <button class="btn" type="submit" {% if not a.paid_base %}disabled{% endif %}>Give makeup</button>
+  </form>
+</section>
+</div>
+<section class="card">
+  <h2>Makeups given ({{ ms|length }})</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Student</th><th>Window</th><th class="num">Used</th><th class="num">Makeup score</th><th>Status</th><th>Reason</th><th></th></tr></thead>
+    <tbody>{% for x in ms %}<tr>
+      <td><b>{{ x.m.name }}</b><br><span class="small muted">{{ x.m.identity }}</span></td>
+      <td class="small">{{ x.m.open_at|local('%d %b %H:%M') }} – {{ x.m.close_at|local('%d %b %Y %H:%M') }}</td>
+      <td class="num">{{ x.used }} / {{ x.m.attempts }}</td>
+      <td class="num">{% if x.best is not none %}<b>{{ x.best|round(1) }}%</b>{% else %}—{% endif %}</td>
+      <td><span class="chip {{ {'open':'live','waiting':'pending','used':'success','expired':'draft','cancelled':'draft'}[x.status] }}">{{ x.status }}</span></td>
+      <td class="small">{{ x.m.reason or '' }}</td>
+      <td>{% if x.status in ('open','waiting') %}<form method="post" class="inline"><input type="hidden" name="_csrf" value="{{ csrf_token }}"><input type="hidden" name="action" value="cancel"><input type="hidden" name="mid" value="{{ x.m._id }}"><button class="link-btn danger" type="submit">Cancel</button></form>{% endif %}</td>
+    </tr>{% else %}<tr><td colspan="7" class="empty">No makeups yet.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+{% endblock %}

@@ -2,6 +2,9 @@
 {% block heading %}{{ 'Congratulations, course completed!' if student else name ~ ' completed ' ~ course.title }}{% endblock %}
 {% block body %}
 {% if student %}<p style="margin:0 0 12px">Well done, {{ name.split(' ')[0] }}. You passed every lesson, CAT and the final exam of <b>{{ course.title }}</b>.</p>
-{% else %}<p style="margin:0 0 12px"><b>{{ name }}</b> has passed every step of <b>{{ course.title }}</b>.</p>{% endif %}
-{% set href = base_url ~ ('/learn/course/' ~ course._id if student else '/tutor/courses/' ~ course._id ~ '/progress') %}{% set label = 'Open the course' if student else 'See progress' %}{% include "email/_button.html" %}
+{% if cert %}<p style="margin:0 0 12px">Your certificate is ready: <b>{{ cert.serial }}</b>{% if cert.score is not none %} · {{ '%g'|format(cert.score) }}% · grade {{ cert.grade }}{% endif %}. Open it to print or save it as a PDF. Anyone can check it is genuine with its QR code.</p>{% endif %}
+{% else %}<p style="margin:0 0 12px"><b>{{ name }}</b> has passed every step of <b>{{ course.title }}</b>.{% if cert %} Certificate <b>{{ cert.serial }}</b> was issued.{% endif %}</p>{% endif %}
+{% if cert %}{% set href = base_url ~ '/certificates/' ~ cert.serial %}{% set label = 'Open the certificate' if student else 'View certificate' %}
+{% else %}{% set href = base_url ~ ('/learn/course/' ~ course._id if student else '/tutor/courses/' ~ course._id ~ '/progress') %}{% set label = 'Open the course' if student else 'See progress' %}{% endif %}
+{% include "email/_button.html" %}
 {% endblock %}

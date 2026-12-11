@@ -1,0 +1,20 @@
+{# Profile band: {% call profile(u, inst) %}buttons{% endcall %} #}
+{% macro profile(u, inst) -%}
+<section class="profile">
+  <span class="avatar" aria-hidden="true">{{ (u.name.split(' ')[0][:1] ~ (u.name.split(' ')[-1][:1] if u.name.split(' ')|length > 1 else ''))|upper }}</span>
+  <div class="who">
+    <h1>{{ u.name }}</h1>
+    <p class="meta">
+      {% if u.reg_no %}<span>Reg. no. <b>{{ u.reg_no }}</b></span>{% endif %}
+      {% if u.email %}<span>{{ u.email }}</span>{% endif %}
+      {% if u.phone %}<span>{{ u.phone|phone }}</span>{% endif %}
+    </p>
+    <p class="meta">
+      {% if inst %}<span class="pill">{{ inst.name }}</span>{% endif %}
+      {% if u.membership == 'pending' %}<span class="pill warn">Waiting for approval</span>{% elif u.membership == 'rejected' %}<span class="pill warn">Not approved</span>{% elif inst %}<span class="pill ok">Approved student</span>{% endif %}
+      {% if u.created %}<span>Joined {{ u.created|local('%d %b %Y') }}</span>{% endif %}
+    </p>
+  </div>
+  <div class="profile-actions">{{ caller() }}</div>
+</section>
+{%- endmacro %}

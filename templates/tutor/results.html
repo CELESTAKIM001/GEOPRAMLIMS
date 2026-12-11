@@ -11,6 +11,7 @@
 <section class="card">
   <div class="row between wrap-row"><h2>Attempts</h2>
     <div class="row gap wrap-row">
+      <a class="btn btn-sm btn-outline" href="/tutor/assessments/{{ a._id }}/makeup">Give makeup</a>
       <a class="btn btn-sm btn-outline" href="?csv=1">Download CSV</a>
       <form method="post" action="/tutor/assessments/{{ a._id }}/email-report"><input type="hidden" name="_csrf" value="{{ csrf_token }}"><button class="btn btn-sm" type="submit">Email me the report</button></form>
     </div>
@@ -18,7 +19,7 @@
   <div class="table-wrap"><table>
     <thead><tr><th>Name</th><th>Reg. no. / email</th><th>Started</th><th>Time taken</th><th>Status</th><th>Grade</th><th>Violations</th><th></th></tr></thead>
     <tbody>{% for t in items %}
-      <tr><td><b>{{ t.name }}</b></td><td class="small">{{ t.reg or '' }}<br>{{ t.email or '' }}</td><td class="small">{{ t.started|local }}</td>
+      <tr><td><b>{{ t.name }}</b>{% if t.makeup %} <span class="badge badge-red">Makeup</span>{% endif %}</td><td class="small">{{ t.reg or '' }}<br>{{ t.email or '' }}</td><td class="small">{{ t.started|local }}</td>
         <td class="small">{% if t.submitted %}{{ ((t.submitted - t.started).total_seconds())|mmss }}{% else %}—{% endif %}</td>
         <td>{% if t.submitted %}<span class="chip {{ 'failed' if t.reason == 'violations' else 'success' }}">{{ t.reason }}</span>{% else %}<span class="chip pending">in progress</span>{% endif %}</td>
         <td>{% if t.score is not none and t.submitted %}<b>{{ t.score|round(2) }}</b> / {{ t.max_score|round(1) }}{% else %}—{% endif %}</td>

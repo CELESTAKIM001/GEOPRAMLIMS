@@ -8,6 +8,9 @@
 <div class="row between wrap-row"><h1>{{ c.title }}</h1>{% if p %}<span class="chip {{ 'success' if p.completed_at else 'pending' }}">{{ 'Completed' if p.completed_at else pct ~ '% done' }}</span>{% endif %}</div>
 {% if c.description %}<p class="lead" style="white-space:pre-line">{{ c.description }}</p>{% endif %}
 <div class="bar big"><span style="width: {{ pct }}%"></span></div>
+{% if blocked %}<div class="banner warn"><b>{{ blocked }}</b></div>{% endif %}
+{% if cert %}<div class="banner cert-banner"><span class="grow"><b>Certificate issued</b> · {{ cert.serial }}{% if cert.score is not none %} · {{ '%g'|format(cert.score) }}% · grade {{ cert.grade }}{% endif %}</span><a class="btn btn-sm" href="/certificates/{{ cert.serial }}">Open certificate</a></div>{% endif %}
+{% if p and not p.completed_at %}<div class="timebox time-{{ time.state }}" style="margin-bottom:16px"><span class="ic" aria-hidden="true">{% if time.mode == 'self' %}∞{% else %}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>{% endif %}</span><span class="grow"><b>{{ time.label }}</b>{% if time.end %}<span class="small"> · {{ 'ends' if time.state != 'over' else 'ended' }} {{ time.end|local }}</span>{% endif %}{% if time.mode == 'self' %}<span class="small"> · work at your own pace</span>{% endif %}</span></div>{% endif %}
 <div class="course-grid">
   <section class="card">
     <h2>Your path</h2>
@@ -19,7 +22,7 @@
         <div class="grow">
           {% if state == 'locked' %}<b>{{ it.title }}</b>{% else %}<a href="/learn/course/{{ c._id }}/item/{{ it.id }}"><b>{{ it.title }}</b></a>{% endif %}
           <div class="small muted">{{ KINDS[it.kind] }}{% if it.questions %} · {{ it.questions|length }} questions · pass {{ it.pass_mark|round|int }}%{% endif %}
-            {% if st.status == 'passed' and st.best %} · your best {{ st.best|round|int }}%{% elif st.status == 'failed' %} · <b style="color:var(--red)">not passed yet: go through it again</b>{% elif state == 'locked' %} · opens after the step before{% endif %}</div>
+            {% if st.makeup and st.status != 'passed' %} · <b style="color:var(--red)">makeup: your tutor reopened this</b>{% elif st.status == 'passed' and st.best %} · your best {{ st.best|round|int }}%{% elif st.status == 'failed' %} · <b style="color:var(--red)">not passed yet: go through it again</b>{% elif state == 'locked' %} · opens after the step before{% endif %}</div>
         </div>
         {% if state in ('open','failed') %}<a class="btn btn-sm" href="/learn/course/{{ c._id }}/item/{{ it.id }}">{{ 'Retry' if state == 'failed' else 'Open' }}</a>{% endif %}
       </li>

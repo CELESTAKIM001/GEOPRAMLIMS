@@ -1,0 +1,8 @@
+<div class="stats stats-6">
+  <div class="stat"><span>Courses</span><b>{{ R.s.courses }}</b><small>{{ R.s.completed }} completed</small></div>
+  <div class="stat"><span>Course progress</span><b>{{ (R.s.avg_progress|round|int ~ '%') if R.s.avg_progress is not none else '—' }}</b><small>average</small></div>
+  <div class="stat"><span>Average score</span><b>{{ (R.s.avg|round(1) ~ '%') if R.s.avg is not none else '—' }}</b><small>grade {{ R.s.grade }}</small></div>
+  <div class="stat"><span>Pass rate</span><b>{{ (R.s.pass_rate|round|int ~ '%') if R.s.pass_rate is not none else '—' }}</b><small>{{ R.s.passed }} of {{ R.s.n }} attempts</small></div>
+  <div class="stat {{ 'up' if R.s.vs_class and R.s.vs_class >= 0 else ('down' if R.s.vs_class is not none else '') }}"><span>Vs class average</span><b>{% if R.s.vs_class is not none %}{{ '+' if R.s.vs_class >= 0 }}{{ R.s.vs_class|round(1) }} pts{% else %}—{% endif %}</b><small>across shared tests</small></div>
+  <div class="stat"><span>Certificates</span><b>{{ R.s.certificates }}</b><small>{{ R.s.behind }} course(s) behind time</small></div>
+</div>
