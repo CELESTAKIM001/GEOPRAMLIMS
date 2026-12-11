@@ -16,6 +16,18 @@ Flask + MongoDB Atlas + M-Pesa Daraja (STK push) + Gmail SMTP. Built for Vercel.
 | **Student** | Gets login details by email when enrolled; sees course materials (Drive links) and emails documents to the tutor. |
 | **Candidate** | Opens an assessment link or QR code. Gets in with an access code, a school email domain, an email list or a name / reg. no. list; optionally confirms their email with a code first. |
 
+### Signing up (/register)
+* **School:** registers the institution, becomes its owner, gets a **school code**, and is verified by GEOPRAM.
+* **Tutor:** joins a school with the **school code** (instant), or **picks the school from the list** (the owner
+  approves the request), or chooses **No school** to work independently (GEOPRAM verifies them; they pay themselves).
+* **Student:** joins a school with the school code (instant) or by picking it (owner approves), then joins
+  courses with a **course code** or from the school's open course list.
+* Owners see join requests, tutors and students on Institution → Tutors & verification, and can approve,
+  decline, remove, and switch who pays for each tutor.
+
+### Course enrolment (per course)
+Students join with the course code · any approved student of the school can join · only students the tutor adds.
+
 ### Who pays
 * A tutor who **registered themselves** (new institution, or joined with the institution code) pays their own invoices.
 * A tutor **added by the institution** (invited from Institution → Tutors) is billed to the **institution**: the

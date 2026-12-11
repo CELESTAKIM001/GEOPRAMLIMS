@@ -50,7 +50,7 @@
       <a href="/account/password" class="muted-link">{{ me.name.split(' ')[0] }}</a>
       <a href="/logout" class="btn btn-sm btn-light">Log out</a>
     {% elif not is_admin %}
-      <a href="/register" class="btn btn-sm btn-light">Register institution</a>
+      <a href="/register" class="btn btn-sm btn-light">Sign up</a>
     {% endif %}
     {% if is_admin %}<a href="/admin/logout" class="btn btn-sm btn-dark">Admin out</a>{% endif %}
   </nav>

@@ -7,6 +7,18 @@
   <div class="txt"><h1 style="margin-bottom:6px">Hello, {{ me.name.split(' ')[0] }}</h1><p class="muted">Work through each course in order: study the lesson, pass its quiz, then move on.</p></div>
   <img src="/static/img/campus-walk.webp" alt="" loading="lazy">
 </div>
+{% if pending %}<div class="banner warn"><div class="grow"><b>Waiting for {{ inst.name if inst else 'your school' }} to approve your account.</b> You'll get an email. Have the school code? Ask your tutor; joining with it is instant.</div></div>{% endif %}
+{% if rejected %}<div class="banner warn"><b>Your school did not approve this account.</b> Contact your school.</div>{% endif %}
+{% if not pending and not rejected %}
+<section class="card join-card">
+  <form method="post" action="/learn/join" class="row gap wrap-row">
+    <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+    <label class="grow" style="margin:0"><b>Join a course</b><input name="code" placeholder="Course code from your tutor, e.g. 7KQ2MX" autocapitalize="characters" required></label>
+    <button class="btn" type="submit" style="align-self:flex-end">Join</button>
+  </form>
+</section>
+{% endif %}
+<h2 class="mt">My courses</h2>
 <div class="cards">
   {% for x in items %}
   <a class="tile" href="/learn/course/{{ x.c._id }}">
@@ -15,7 +27,14 @@
     <div class="bar"><span style="width: {{ x.pct }}%"></span></div>
     <span class="btn btn-sm" style="align-self:flex-start">{{ 'Review' if x.done else ('Continue' if x.pct else 'Start') }}</span>
   </a>
-  {% else %}<div class="card empty-art" style="grid-column:1/-1"><img src="/static/img/empty-state.webp" alt=""><p class="muted">You are not enrolled in any course yet.</p></div>{% endfor %}
+  {% else %}<div class="card empty-art" style="grid-column:1/-1"><img src="/static/img/empty-state.webp" alt=""><p class="muted">No courses yet. Enter a course code above, or pick one below.</p></div>{% endfor %}
 </div>
+{% if catalogue %}
+<h2 class="mt">More courses at {{ inst.name }}</h2>
+<div class="cards">{% for c in catalogue %}
+  <div class="tile"><b>{{ c.title }}</b><span class="small muted">{{ c.code }} · {{ c.tutor_name }} · {{ c['items']|length }} steps</span>{% if c.description %}<span class="small">{{ c.description[:120] }}</span>{% endif %}
+    <form method="post" action="/learn/join/{{ c._id }}"><input type="hidden" name="_csrf" value="{{ csrf_token }}"><button class="btn btn-sm" type="submit">Join course</button></form></div>
+{% endfor %}</div>
+{% endif %}
 {% endblock %}
 {% block scripts %}<script src="/static/js/protect.js"></script>{% endblock %}

@@ -11,7 +11,10 @@
   <img src="/static/img/tutor-setting-exam.webp" alt="" loading="lazy">
 </div>
 
-{% if inst and inst.status != 'verified' and S.require_verification %}
+{% if pending_member %}
+<div class="banner warn"><div class="grow"><b>Waiting for {{ inst.name if inst else 'your school' }} to approve you.</b> You can build assessments now; paying and publishing open once approved.</div></div>
+{% endif %}
+{% if inst and inst.status != 'verified' and S.require_verification and me.inst_role == 'owner' %}
 <div class="banner warn">
   <div class="grow"><b>{{ 'Verification pending' if inst.status == 'pending' else 'Institution not verified' }}.</b>
   You can build assessments now. Paying and publishing open once GEOPRAM verifies {{ inst.name }}.{% if inst.review_note %} Note: {{ inst.review_note }}{% endif %}</div>

@@ -11,7 +11,7 @@
 <section class="card"><div class="table-wrap"><table>
   <thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Institution</th><th>Email</th><th>Status</th><th></th></tr></thead>
   <tbody>{% for u in users %}
-  <tr><td>{{ u.name }}{% if u.reg_no %}<br><span class="small muted">{{ u.reg_no }}</span>{% endif %}</td><td>{{ u.email }}</td><td>{{ u.role }}{% if u.inst_role == 'owner' %} (owner){% endif %}</td><td>{{ u.institution_name or '—' }}</td>
+  <tr><td>{{ u.name }}{% if u.reg_no %}<br><span class="small muted">{{ u.reg_no }}</span>{% endif %}</td><td>{{ u.email }}</td><td>{{ u.role }}{% if u.inst_role == 'owner' %} (owner){% endif %}{% if u.membership in ('pending','rejected') %} <span class="chip {{ 'pending' if u.membership == 'pending' else 'rejected' }}">{{ u.membership }}</span>{% endif %}</td><td>{{ u.institution_name or '—' }}</td>
     <td>{{ 'confirmed' if u.email_verified else 'not confirmed' }}</td><td><span class="chip {{ 'verified' if u.status != 'disabled' else 'rejected' }}">{{ u.status or 'active' }}</span></td>
     <td class="nowrap"><form method="post" action="/admin/users/{{ u._id }}/reset" class="inline" data-confirm="Email a new temporary password to {{ u.email }}?"><input type="hidden" name="_csrf" value="{{ csrf_token }}"><button class="link-btn" type="submit">Reset password</button></form>
       <form method="post" action="/admin/users/{{ u._id }}/toggle" class="inline"><input type="hidden" name="_csrf" value="{{ csrf_token }}"><button class="link-btn" type="submit">{{ 'Enable' if u.status == 'disabled' else 'Disable' }}</button></form></td></tr>

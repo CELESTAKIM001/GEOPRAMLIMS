@@ -1,42 +1,81 @@
 {% extends "base.html" %}
-{% block title %}Register your institution{% endblock %}
+{% block title %}Create an account{% endblock %}
 {% block content %}
+{% set role = f.role or 'school' %}
 <div class="auth-split">
-  {% set side_img = 'institution-team.webp' %}{% set side_title = 'Bring your institution online' %}{% set side_text = 'Register once, then every tutor can set and share assessments.' %}
+  {% set side_img = 'institution-team.webp' %}{% set side_title = 'One place for your school' %}{% set side_text = 'Schools register once; tutors and students join with the school code.' %}
   {% include "auth/_side.html" %}
   <div class="panel">
-    <h1>Register</h1>
+    <h1>Create an account</h1>
     <p class="muted">You will confirm your email with a 6-digit code.</p>
-    <form method="post" class="form" enctype="multipart/form-data">
+    <form method="post" class="form" enctype="multipart/form-data" id="regForm">
       <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+      <div class="seg seg3" role="radiogroup" aria-label="I am">
+        <label><input type="radio" name="role" value="student" {% if role == 'student' %}checked{% endif %}> Student</label>
+        <label><input type="radio" name="role" value="tutor" {% if role == 'tutor' %}checked{% endif %}> Tutor</label>
+        <label><input type="radio" name="role" value="school" {% if role == 'school' %}checked{% endif %}> School</label>
+      </div>
+      <p class="small muted" data-role="school">Register your school, college or company. You become its owner and get a <b>school code</b> to give tutors and students.</p>
+
       <label>Full name<input name="name" value="{{ f.name or '' }}" autocomplete="name" required></label>
       <label>Email<input type="email" name="email" value="{{ f.email or '' }}" autocomplete="email" required></label>
-      <label>M-Pesa / phone number<input type="tel" name="phone" value="{{ f.phone or '' }}" placeholder="0712 345 678" autocomplete="tel" required></label>
+      <label data-role="student">Registration / admission number<input name="reg_no" value="{{ f.reg_no or '' }}" data-req="student"></label>
+      <label data-role="tutor school">M-Pesa / phone number<input type="tel" name="phone" value="{{ f.phone or '' }}" placeholder="0712 345 678" autocomplete="tel" data-req="tutor school"></label>
       <label>Password (8+ characters)<span class="pwrap"><input type="password" name="password" minlength="8" autocomplete="new-password" required><button type="button" data-toggle-pw>Show</button></span></label>
 
-      <div class="seg" role="radiogroup" aria-label="Institution">
-        <label><input type="radio" name="inst_mode" value="new" {% if f.inst_mode != 'join' %}checked{% endif %}> New institution</label>
-        <label><input type="radio" name="inst_mode" value="join" {% if f.inst_mode == 'join' %}checked{% endif %}> Join my institution</label>
-      </div>
-      <div data-when="new">
-        <label>Institution name<input name="inst_name" data-req="1" value="{{ f.inst_name or '' }}" placeholder="e.g. Nyeri Technical Training Institute"></label>
-        <div class="grid2">
-          <label>Type
-            <select name="inst_type">{% for t in ['University','College / TVET','Secondary school','Primary school','Training centre','Company','Other'] %}<option {% if f.inst_type == t %}selected{% endif %}>{{ t }}</option>{% endfor %}</select>
+      <div data-role="tutor student">
+        <div class="seg" role="radiogroup" aria-label="School">
+          <label><input type="radio" name="join" value="code" {% if (f.join or 'code') == 'code' %}checked{% endif %}> School code</label>
+          <label><input type="radio" name="join" value="list" {% if f.join == 'list' %}checked{% endif %}> Pick my school</label>
+          <label data-role="tutor"><input type="radio" name="join" value="independent" {% if f.join == 'independent' %}checked{% endif %}> No school</label>
+        </div>
+        <label data-join="code">School code (from your school)<input name="inst_code" value="{{ f.inst_code or '' }}" autocapitalize="characters" placeholder="e.g. NYER7K2Q" data-req-join="code"></label>
+        <div data-join="list">
+          <label>Your school
+            <input type="search" id="schoolFilter" placeholder="Type to search…" aria-label="Search schools" autocomplete="off">
+            <select name="inst_id" id="schoolSelect" size="5" data-req-join="list" style="margin-top:6px">
+              {% for s in schools %}<option value="{{ s._id }}" {% if f.inst_id == s._id|string %}selected{% endif %}>{{ s.name }}{% if s.county %} · {{ s.county }}{% endif %}</option>{% endfor %}
+            </select>
           </label>
+          <p class="small muted">Your school approves the request before you can join its courses. With the school code you join straight away.</p>
+        </div>
+        <p class="small muted" data-join="independent">You'll work on your own: set quizzes, CATs and exams and pay for them yourself. GEOPRAM verifies your account first.</p>
+      </div>
+
+      <div data-role="school">
+        <label>School / institution name<input name="inst_name" value="{{ f.inst_name or '' }}" placeholder="e.g. Nyeri Technical Training Institute" data-req="school"></label>
+        <div class="grid2">
+          <label>Type<select name="inst_type">{% for t in ['University','College / TVET','Secondary school','Primary school','Training centre','Company','Other'] %}<option {% if f.inst_type == t %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
           <label>County<input name="inst_county" value="{{ f.inst_county or '' }}"></label>
         </div>
-        <label class="file-drop">Verification document (optional now): authorisation letter, staff ID or registration certificate. PDF or image, up to {{ '%g'|format(config.GP.MAX_UPLOAD_MB) }} MB. It is emailed to GEOPRAM, not stored.
-          <input type="file" name="document" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" data-max-mb="{{ config.GP.MAX_UPLOAD_MB }}">
-          <span class="fname small"></span>
-        </label>
-      </div>
-      <div data-when="join" hidden>
-        <label>Institution code (from your institution's GEOPRAM owner)<input name="inst_code" data-req="1" value="{{ f.inst_code or '' }}" autocapitalize="characters" placeholder="e.g. NYER7K2Q"></label>
+        <label class="file-drop">Verification document (optional now): letter, licence or registration certificate. Emailed to GEOPRAM, not stored.
+          <input type="file" name="document" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" data-max-mb="{{ config.GP.MAX_UPLOAD_MB }}"><span class="fname small"></span></label>
       </div>
       <button class="btn btn-block" type="submit">Create account</button>
     </form>
-    <p class="small">Already registered? <a href="/login">Log in</a></p>
+    <p class="small">Already have an account? <a href="/login">Log in</a></p>
   </div>
 </div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  var form = document.getElementById("regForm");
+  function val(n) { var r = form.querySelector("input[name=" + n + "]:checked"); return r ? r.value : ""; }
+  function sync() {
+    var role = val("role"), join = val("join");
+    if (role === "student" && join === "independent") { form.querySelector("input[name=join][value=code]").checked = true; join = "code"; }
+    form.querySelectorAll("[data-role]").forEach(function (el) { el.hidden = el.dataset.role.split(" ").indexOf(role) < 0; });
+    form.querySelectorAll("[data-join]").forEach(function (el) { el.hidden = el.dataset.join !== join; });
+    form.querySelectorAll("[data-req]").forEach(function (el) { el.required = el.dataset.req.split(" ").indexOf(role) >= 0; });
+    form.querySelectorAll("[data-req-join]").forEach(function (el) { el.required = role !== "school" && el.dataset.reqJoin === join; });
+  }
+  form.addEventListener("change", sync); sync();
+  var filt = document.getElementById("schoolFilter"), sel = document.getElementById("schoolSelect");
+  filt.addEventListener("input", function () {
+    var q = filt.value.toLowerCase();
+    Array.prototype.forEach.call(sel.options, function (o) { o.hidden = q && o.text.toLowerCase().indexOf(q) < 0; });
+  });
+})();
+</script>
 {% endblock %}

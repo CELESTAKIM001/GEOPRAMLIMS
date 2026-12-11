@@ -57,6 +57,7 @@ def home():
         a["n_attempts"] = db.attempts.count_documents({"assessment_id": a["_id"]})
         a["state"] = status_of(a)
     return render_template("tutor/home.html", items=items, inst=institution_of(me), ok=institution_ok(me),
+                           pending_member=me.get("membership") == "pending",
                            courses=list(db.courses.find({"tutor_id": me["_id"]}).sort("created", -1)),
                            unpaid=list(db.invoices.find({"payer_id": me["_id"], "status": "unpaid", "total": {"$gt": 0}})),
                            waiting=list(db.invoices.find({"tutor_id": me["_id"], "payer": "institution", "status": "unpaid",
@@ -101,10 +102,35 @@ def institution():
                                      temp_password=pw, institution=inst, pending=inst["status"] != "verified",
                                      inviter=me["name"])
                 flash(f"Invitation emailed to {email}." if ok else (err or "Email failed."), "ok" if ok else "error")
+        elif action in ("approve", "decline", "remove", "billing") and me.get("inst_role") == "owner":
+            u = db.users.find_one({"_id": oid(request.form.get("uid")), "institution_id": inst["_id"]})
+            if u and u["_id"] != me["_id"]:
+                if action == "approve":
+                    db.users.update_one({"_id": u["_id"]}, {"$set": {"membership": "active"}})
+                    send_email(u["email"], f"You're in: {inst['name']} on GEOPRAM LIMS", "admin_notice",
+                               heading=f"{inst['name']} approved your request",
+                               lines=[("Account", u["email"]), ("Role", u["role"])],
+                               action_url=cfg("PUBLIC_BASE_URL") + "/login", action="Log in")
+                    flash(f"{u['name']} approved.", "ok")
+                elif action in ("decline", "remove"):
+                    db.users.update_one({"_id": u["_id"]}, {"$set": {"membership": "rejected"}})
+                    db.courses.update_many({"institution_id": inst["_id"]}, {"$pull": {"students": u["_id"]}})
+                    if action == "decline":
+                        send_email(u["email"], f"Your request to join {inst['name']}", "admin_notice",
+                                   heading=f"{inst['name']} did not approve your request",
+                                   lines=[("Account", u["email"]), ("What to do", "Check with your school, or join with the school code.")])
+                    flash(f"{u['name']} {'declined' if action == 'decline' else 'removed'}.", "ok")
+                elif action == "billing" and u["role"] == "tutor":
+                    new = "self" if u.get("billing") == "institution" else "institution"
+                    db.users.update_one({"_id": u["_id"]}, {"$set": {"billing": new}})
+                    flash(f"{'The institution' if new == 'institution' else u['name']} now pays for {u['name']}'s assessments.", "ok")
         return redirect(url_for("tutor.institution"))
-    members = list(db.users.find({"institution_id": inst["_id"], "role": "tutor"}))
+    members = list(db.users.find({"institution_id": inst["_id"], "role": "tutor", "membership": {"$ne": "rejected"}}))
     docs = list(db.uploads.find({"institution_id": inst["_id"]}).sort("created", -1).limit(20))
-    return render_template("tutor/institution.html", inst=inst, members=members, docs=docs)
+    requests_ = list(db.users.find({"institution_id": inst["_id"], "membership": "pending"}).sort("created", 1))
+    students = list(db.users.find({"institution_id": inst["_id"], "role": "student", "membership": {"$ne": "rejected"}}).sort("name", 1))
+    return render_template("tutor/institution.html", inst=inst, members=members, docs=docs, requests=requests_,
+                           students=students)
 
 
 # ------------------------------------------------------------------ assessments

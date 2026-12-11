@@ -288,6 +288,8 @@ def institution_of(user):
 
 def institution_ok(user):
     """Tutors can only publish / pay once their institution is verified (if required)."""
+    if user and user.get("membership") in ("pending", "rejected"):
+        return False
     if not settings().get("require_verification", True):
         return True
     inst = institution_of(user)

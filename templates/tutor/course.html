@@ -60,6 +60,16 @@
 </div>
 <div class="grid2">
   <section class="card">
+    <h2>How students join</h2>
+    <form method="post" class="form"><input type="hidden" name="_csrf" value="{{ csrf_token }}"><input type="hidden" name="action" value="enrolment">
+      <div class="radios">{% for k, v in ENROL_MODES.items() %}<label><input type="radio" name="enrol_mode" value="{{ k }}" {% if (c.enrol_mode or 'tutor') == k %}checked{% endif %}> {{ v }}</label>{% endfor %}</div>
+      {% if c.enrol_code %}<p>Course code: <code class="big" id="ccode">{{ c.enrol_code }}</code> <button class="link-btn" type="button" data-copy="#ccode">Copy</button></p>{% endif %}
+      <div class="checks"><label><input type="checkbox" name="new_code"> Make a new course code (the old one stops working)</label></div>
+      <button class="btn btn-sm" type="submit">Save</button>
+    </form>
+    <p class="small muted">Students create their own accounts at <b>{{ base_url }}/register</b> (Student, with your school code), then join from <i>My courses</i>. The course must be published.</p>
+  </section>
+  <section class="card">
     <h2>Students ({{ students|length }})</h2>
     <form method="post" class="form"><input type="hidden" name="_csrf" value="{{ csrf_token }}"><input type="hidden" name="action" value="enrol">
       <label>One per line: <code>Full name, email, reg. no.</code><textarea name="lines" rows="3" required placeholder="Jane Wanjiku, jane@example.com, E032-01-0001/2023"></textarea></label>
@@ -67,6 +77,8 @@
     <ul class="list scroll">{% for s in students %}{% set p = progs.get(s._id) %}<li class="row between gap"><span class="grow">{{ s.name }} <span class="small muted">{{ s.email }}</span><div class="bar" style="margin-top:4px"><span style="width: {{ pct(p) }}%"></span></div></span>
       <span class="small nowrap">{{ 'Done' if p and p.completed_at else pct(p) ~ '%' }}</span>{{ act('remove', 'Remove', 'link-btn danger', extra={'uid': s._id}) }}</li>{% else %}<li class="empty">No students yet.</li>{% endfor %}</ul>
   </section>
+</div>
+<div class="grid2">
   <section class="card">
     <h2>Documents students sent you</h2>
     <p class="small muted">They arrive in your email ({{ me.email }}); only this log is kept.</p>

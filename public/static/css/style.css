@@ -463,3 +463,11 @@ h1 + .row,.row.between.wrap-row{margin-bottom:12px}
 .lhero-art img,.fcard img,.split img{height:auto}
 @media(min-width:900px){.lhero-art img{max-height:440px}}
 .lsteps .step b{color:#fff}
+.seg3 label{font-size:.95rem}
+select[size]{padding:4px;min-height:140px}
+select[size] option{padding:8px 10px;border-radius:6px}
+select[size] option:checked{background:var(--red-tint);color:var(--red-dark)}
+.join-card{padding:16px 18px}.join-card label b{display:block;margin-bottom:2px}
+[hidden]{display:none!important}
+input[type=tel],input[type=search],input[type=url]{width:100%;font:inherit;font-weight:400;color:var(--ink);background:#fff;border:1px solid #C9C9C9;border-radius:8px;padding:10px 12px;min-height:44px;margin-top:5px}
+.phone-in input[type=tel]{border:0;margin:0;border-radius:0}

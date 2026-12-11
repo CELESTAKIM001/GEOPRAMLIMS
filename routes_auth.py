@@ -61,71 +61,100 @@ def logout():
     return redirect(url_for("auth.login"))
 
 
+def school_choices():
+    """Schools people can pick when they register (verified ones, or all if verification is off)."""
+    q = {"status": "verified"} if settings().get("require_verification", True) else {"status": {"$ne": "rejected"}}
+    q["type"] = {"$ne": "Independent tutor"}
+    return list(get_db().institutions.find(q, {"name": 1, "county": 1, "type": 1}).sort("name", 1))
+
+
+def new_institution(name, kind, county, email, phone):
+    code = re.sub(r"[^A-Z]", "", name.upper())[:4].ljust(3, "X") + gen_id(4).upper()
+    inst = {"name": name, "name_key": norm(name), "code": code, "type": kind, "county": county,
+            "status": "pending" if settings().get("require_verification", True) else "verified",
+            "created": now(), "contact_email": email, "contact_phone": phone}
+    inst["_id"] = get_db().institutions.insert_one(inst).inserted_id
+    return inst
+
+
 @bp.route("/register", methods=["GET", "POST"])
 def register():
+    """Three ways in: a school (owner), a tutor (joins a school or works independently), a student (joins a school).
+    Joining with the school code is immediate; picking the school from the list sends a request the owner approves."""
     db = get_db()
-    form = request.form
+    f = request.form
     if request.method == "POST":
-        name = form.get("name", "").strip()
-        email = form.get("email", "").strip().lower()
-        phone = norm_phone(form.get("phone"))
-        pw = form.get("password", "")
-        mode = form.get("inst_mode", "new")
-        error = None
+        role = f.get("role") if f.get("role") in ("school", "tutor", "student") else "school"
+        name = f.get("name", "").strip()
+        email = f.get("email", "").strip().lower()
+        phone = norm_phone(f.get("phone"))
+        pw = f.get("password", "")
+        join = f.get("join", "code")
+        error, inst, doc = None, None, None
         if not name or not valid_email(email):
             error = "Enter your full name and a valid email."
-        elif not phone:
+        elif role != "student" and not phone:
             error = "Enter a valid Safaricom / Airtel number, e.g. 0712 345 678."
+        elif role == "student" and not f.get("reg_no", "").strip():
+            error = "Enter your registration / admission number."
         elif len(pw) < 8:
             error = "Password must have at least 8 characters."
         elif db.users.find_one({"email": email}):
             error = "An account with this email already exists. Log in or reset your password."
-        inst = None
-        if not error:
-            if mode == "join":
-                inst = db.institutions.find_one({"code": form.get("inst_code", "").strip().upper()})
-                if not inst:
-                    error = "No institution has that code. Ask your institution's GEOPRAM owner for it."
+        if not error and role == "school":
+            iname = f.get("inst_name", "").strip()
+            if len(iname) < 3:
+                error = "Enter your school or institution's name."
+            elif db.institutions.find_one({"name_key": norm(iname)}):
+                error = "That institution is already registered. Ask its owner for the school code."
+        if not error and role in ("tutor", "student") and not (role == "tutor" and join == "independent"):
+            if join == "code":
+                inst = db.institutions.find_one({"code": f.get("inst_code", "").strip().upper()})
+                if not inst or inst.get("type") == "Independent tutor":
+                    error = "No school has that code. Check it with your school, or pick the school from the list."
             else:
-                iname = form.get("inst_name", "").strip()
-                if len(iname) < 3:
-                    error = "Enter your institution's name."
-                elif db.institutions.find_one({"name_key": norm(iname)}):
-                    error = "That institution is already registered. Choose 'Join my institution' and use its code."
-        doc = None
-        if not error and request.files.get("document") and request.files["document"].filename:
+                from core import oid
+                inst = db.institutions.find_one({"_id": oid(f.get("inst_id"))}) if f.get("inst_id") else None
+                if not inst or inst["_id"] not in {x["_id"] for x in school_choices()}:
+                    error = "Pick your school from the list."
+        if not error and role == "school" and request.files.get("document") and request.files["document"].filename:
             try:
                 doc = read_upload(request.files["document"])
             except ValueError as e:
                 error = str(e)
         if error:
             flash(error, "error")
-            return render_template("auth/register.html", f=form)
+            return render_template("auth/register.html", f=f, schools=school_choices())
 
-        uid_doc = {"name": name, "email": email, "phone": phone, "role": "tutor",
-                   "password": generate_password_hash(pw), "email_verified": False, "status": "active",
-                   "billing": "self", "created": now()}
-        if mode == "join":
-            uid_doc.update({"institution_id": inst["_id"], "institution_name": inst["name"], "inst_role": "member"})
+        u = {"name": name, "email": email, "phone": phone or "", "role": "student" if role == "student" else "tutor",
+             "password": generate_password_hash(pw), "email_verified": False, "status": "active",
+             "billing": "self", "created": now()}
+        if role == "student":
+            u["reg_no"] = f.get("reg_no", "").strip()
+        if role == "school":
+            inst = new_institution(f["inst_name"].strip(), f.get("inst_type", ""), f.get("inst_county", "").strip(), email, phone)
+            u.update(institution_id=inst["_id"], institution_name=inst["name"], inst_role="owner", membership="active")
+        elif role == "tutor" and join == "independent":
+            inst = new_institution(f"{name} (Independent)", "Independent tutor", "", email, phone)
+            u.update(institution_id=inst["_id"], institution_name=inst["name"], inst_role="owner", membership="active")
         else:
-            code = re.sub(r"[^A-Z]", "", form.get("inst_name", "").upper())[:4].ljust(3, "X") + gen_id(4).upper()
-            inst = {"name": form["inst_name"].strip(), "name_key": norm(form["inst_name"]), "code": code,
-                    "type": form.get("inst_type", ""), "county": form.get("inst_county", "").strip(),
-                    "status": "pending" if settings().get("require_verification", True) else "verified",
-                    "created": now(), "contact_email": email, "contact_phone": phone}
-            inst["_id"] = db.institutions.insert_one(inst).inserted_id
-            uid_doc.update({"institution_id": inst["_id"], "institution_name": inst["name"], "inst_role": "owner"})
-        user_id = db.users.insert_one(uid_doc).inserted_id
-        if mode != "join":
+            u.update(institution_id=inst["_id"], institution_name=inst["name"],
+                     membership="active" if join == "code" else "pending")
+            if role == "tutor":
+                u["inst_role"] = "member"
+        user_id = db.users.insert_one(u).inserted_id
+        if u.get("inst_role") == "owner":
             db.institutions.update_one({"_id": inst["_id"]}, {"$set": {"owner_id": user_id}})
         if doc:
-            forward_document(doc, purpose="Institution verification", sender=uid_doc, to=cfg("DOCS_EMAIL"),
+            forward_document(doc, purpose="Institution verification", sender=u, to=cfg("DOCS_EMAIL"),
                              institution=inst, needs_review=True)
         err = send_code(email, "register", name)
         session["verify_email"] = email
         flash(err or f"Account created. We sent a 6-digit code to {email}.", "warn" if err else "ok")
         return redirect(url_for("auth.verify"))
-    return render_template("auth/register.html", f={})
+    want = request.args.get("as")
+    return render_template("auth/register.html", f={"role": want if want in ("school", "tutor", "student") else "school"},
+                           schools=school_choices())
 
 
 def forward_document(doc, purpose, sender, to, institution=None, course=None, needs_review=False, note=""):
@@ -164,7 +193,16 @@ def verify():
             start_session(u)
             inst = db.institutions.find_one({"_id": u.get("institution_id")}) if u.get("institution_id") else None
             send_email(email, "Welcome to GEOPRAM LIMS", "welcome", name=u["name"], institution=inst,
-                       pending=bool(inst and inst.get("status") == "pending"), temp_password=None)
+                       pending=bool(inst and inst.get("status") == "pending" and u.get("inst_role") == "owner"),
+                       membership=u.get("membership"), role=u["role"], temp_password=None)
+            if inst and u.get("membership") == "pending" and inst.get("owner_id"):
+                owner = db.users.find_one({"_id": inst["owner_id"]})
+                if owner:
+                    send_email(owner["email"], f"{u['name']} wants to join {inst['name']}", "admin_notice",
+                               heading=f"New {u['role']} join request",
+                               lines=[("Name", u["name"]), ("Email", u["email"]), ("Role", u["role"]),
+                                      ("Reg. no.", u.get("reg_no") or "—")],
+                               action_url=cfg("PUBLIC_BASE_URL") + "/tutor/institution#requests", action="Approve or decline")
             if inst and u.get("inst_role") == "owner":
                 send_email(cfg("DOCS_EMAIL"), f"New institution to verify: {inst['name']}", "admin_notice",
                            heading="New institution registered", lines=[

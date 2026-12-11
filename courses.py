@@ -29,6 +29,11 @@ from mailer import read_upload, send_email
 
 bp = Blueprint("courses", __name__)
 KINDS = {"lesson": "Lesson", "cat": "CAT", "exam": "Final exam"}
+ENROL_MODES = {
+    "code": "Students join with the course code",
+    "school": "Any approved student of my school can join",
+    "tutor": "Only students I add",
+}
 
 
 # ======================================================================= logic
@@ -185,7 +190,7 @@ def course_new():
         return redirect("/tutor")
     cid = get_db().courses.insert_one({
         "title": title, "code": request.form.get("code", "").strip(), "description": "", "links": [], "items": [],
-        "students": [], "published": False, "max_violations": 3, "tutor_id": me["_id"], "tutor_name": me["name"],
+        "students": [], "published": False, "max_violations": 3, "enrol_mode": "code", "enrol_code": gen_id(6).upper(), "tutor_id": me["_id"], "tutor_name": me["name"],
         "tutor_email": me["email"], "institution_id": me.get("institution_id"),
         "institution_name": me.get("institution_name", ""), "created": now()}).inserted_id
     flash("Course created. Add lessons, CATs and a final exam.", "ok")
@@ -267,6 +272,13 @@ def manage(cid):
             flash(f"Students enrolled. {len(created)} new account(s); login details were emailed.", "ok")
         elif act == "remove":
             db.courses.update_one({"_id": c["_id"]}, {"$pull": {"students": oid(f.get("uid"))}})
+        elif act == "enrolment":
+            mode = f.get("enrol_mode") if f.get("enrol_mode") in ENROL_MODES else "code"
+            upd = {"enrol_mode": mode}
+            if f.get("new_code") or not c.get("enrol_code"):
+                upd["enrol_code"] = gen_id(6).upper()
+            db.courses.update_one({"_id": c["_id"]}, {"$set": upd})
+            flash("Enrolment settings saved.", "ok")
         if not created:
             return redirect(url_for("courses.manage", cid=cid))
         c = my_course(cid)
@@ -275,6 +287,7 @@ def manage(cid):
     progs = {p["user_id"]: p for p in db.course_progress.find({"course_id": c["_id"]})}
     done = sum(1 for p in progs.values() if p.get("completed_at"))
     return render_template("tutor/course.html", c=c, students=students, subs=subs, created=created, KINDS=KINDS,
+                           ENROL_MODES=ENROL_MODES,
                            progs=progs, pct=lambda p: percent(c, p), done=done)
 
 
@@ -377,7 +390,47 @@ def home():
     for c in db.courses.find({"students": me["_id"], "published": True}).sort("created", -1):
         p = db.course_progress.find_one({"user_id": me["_id"], "course_id": c["_id"]})
         items.append({"c": c, "pct": percent(c, p), "done": bool(p and p.get("completed_at"))})
-    return render_template("student/home.html", items=items)
+    catalogue = []
+    if me.get("institution_id") and me.get("membership", "active") == "active":
+        catalogue = list(db.courses.find({"institution_id": me["institution_id"], "published": True,
+                                          "enrol_mode": "school", "students": {"$ne": me["_id"]}}).sort("title", 1))
+    inst = db.institutions.find_one({"_id": me.get("institution_id")}) if me.get("institution_id") else None
+    return render_template("student/home.html", items=items, catalogue=catalogue, inst=inst,
+                           pending=me.get("membership") == "pending", rejected=me.get("membership") == "rejected")
+
+
+def can_self_enrol(me):
+    return me["role"] == "student" and me.get("membership", "active") == "active"
+
+
+@bp.post("/learn/join")
+@login_required("student")
+def join_code():
+    me = current_user()
+    code = request.form.get("code", "").strip().upper()
+    c = get_db().courses.find_one({"enrol_code": code, "published": True, "enrol_mode": {"$in": ["code", "school"]}}) if code else None
+    if not can_self_enrol(me):
+        flash("Your school has not approved your account yet.", "warn")
+    elif not c:
+        flash("No open course has that code. Check it with your tutor.", "error")
+    else:
+        get_db().courses.update_one({"_id": c["_id"]}, {"$addToSet": {"students": me["_id"]}})
+        flash(f"You joined {c['title']}.", "ok")
+        return redirect(url_for("courses.course", cid=c["_id"]))
+    return redirect(url_for("courses.home"))
+
+
+@bp.post("/learn/join/<cid>")
+@login_required("student")
+def join_school(cid):
+    me = current_user()
+    c = get_course(cid)
+    if not can_self_enrol(me) or c.get("enrol_mode") != "school" or not c.get("published") \
+            or c.get("institution_id") != me.get("institution_id"):
+        abort(403)
+    get_db().courses.update_one({"_id": c["_id"]}, {"$addToSet": {"students": me["_id"]}})
+    flash(f"You joined {c['title']}.", "ok")
+    return redirect(url_for("courses.course", cid=cid))
 
 
 @bp.route("/learn/course/<cid>", methods=["GET", "POST"])

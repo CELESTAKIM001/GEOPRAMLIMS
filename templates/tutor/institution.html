@@ -26,15 +26,43 @@
     {% if docs %}<ul class="list small">{% for d in docs %}<li class="row between"><span>{{ d.filename }} · {{ d.created|local }}</span><span class="chip {{ d.status }}">{{ d.status }}</span></li>{% endfor %}</ul>{% endif %}
   </section>
 </div>
+{% macro member_btn(u, action, label, cls='link-btn') -%}
+<form method="post" class="inline"><input type="hidden" name="_csrf" value="{{ csrf_token }}"><input type="hidden" name="action" value="{{ action }}"><input type="hidden" name="uid" value="{{ u._id }}"><button class="{{ cls }}" type="submit">{{ label }}</button></form>
+{%- endmacro %}
+{% if me.inst_role == 'owner' %}
+<section class="card" id="requests">
+  <h2>Join requests ({{ requests|length }})</h2>
+  <p class="small muted">People who picked {{ inst.name }} from the list. People who use the school code <code>{{ inst.code }}</code> join straight away.</p>
+  {% for u in requests %}
+  <div class="row between wrap-row req"><span><b>{{ u.name }}</b> <span class="badge badge-dark">{{ u.role }}</span><br><span class="small muted">{{ u.email }}{% if u.reg_no %} · {{ u.reg_no }}{% endif %} · {{ u.created|local }}{% if not u.email_verified %} · email not confirmed{% endif %}</span></span>
+    <span class="row gap">{{ member_btn(u, 'approve', 'Approve', 'btn btn-sm') }}{{ member_btn(u, 'decline', 'Decline', 'btn btn-sm btn-outline') }}</span></div>
+  {% else %}<p class="empty">No pending requests.</p>{% endfor %}
+</section>
+{% endif %}
 <section class="card">
   <h2>Tutors ({{ members|length }})</h2>
-  <ul class="list">{% for m in members %}<li class="row between wrap-row"><span>{{ m.name }} <span class="muted small">{{ m.email }}</span></span><span class="small">{{ 'Owner' if m.inst_role == 'owner' else 'Tutor' }}{% if not m.email_verified %} · invited{% endif %}</span></li>{% endfor %}</ul>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Tutor</th><th>Role</th><th>Who pays for their assessments</th>{% if me.inst_role == 'owner' %}<th></th>{% endif %}</tr></thead>
+    <tbody>{% for m in members %}<tr>
+      <td>{{ m.name }}<br><span class="small muted">{{ m.email }}{% if not m.email_verified %} · not confirmed yet{% endif %}</span></td>
+      <td>{{ 'Owner' if m.inst_role == 'owner' else 'Tutor' }}{% if m.membership == 'pending' %} <span class="chip pending">pending</span>{% endif %}</td>
+      <td>{% if m.inst_role == 'owner' %}Institution{% else %}<span class="chip {{ 'live' if m.billing == 'institution' else 'draft' }}">{{ 'Institution' if m.billing == 'institution' else 'Tutor pays' }}</span>{% endif %}</td>
+      {% if me.inst_role == 'owner' %}<td class="nowrap">{% if m._id != me._id %}{{ member_btn(m, 'billing', 'Switch payer') }} · {{ member_btn(m, 'remove', 'Remove', 'link-btn danger') }}{% endif %}</td>{% endif %}
+    </tr>{% endfor %}</tbody>
+  </table></div>
   {% if me.inst_role == 'owner' %}
-  <form method="post" class="row gap wrap-row">
+  <form method="post" class="row gap wrap-row mt">
     <input type="hidden" name="_csrf" value="{{ csrf_token }}"><input type="hidden" name="action" value="invite">
     <input name="name" placeholder="Tutor's full name" required class="grow" aria-label="Tutor name">
     <input type="email" name="email" placeholder="Tutor's email" required class="grow" aria-label="Tutor email">
-    <button class="btn btn-outline" type="submit">Invite tutor</button>
+    <button class="btn btn-outline" type="submit">Invite tutor (institution pays)</button>
   </form>{% endif %}
 </section>
+{% if me.inst_role == 'owner' %}
+<section class="card">
+  <div class="row between wrap-row"><h2>Students ({{ students|length }})</h2><a class="btn btn-sm btn-outline" href="/institution/students">Performance →</a></div>
+  <p class="small muted">Students create their own accounts with the school code <code>{{ inst.code }}</code>, or tutors add them to courses.</p>
+  <ul class="list scroll">{% for u in students %}<li class="row between wrap-row"><span>{{ u.name }} <span class="small muted">{{ u.reg_no or '' }} · {{ u.email }}</span>{% if u.membership == 'pending' %} <span class="chip pending">pending</span>{% endif %}</span>{{ member_btn(u, 'remove', 'Remove', 'link-btn danger') }}</li>{% else %}<li class="empty">No students yet.</li>{% endfor %}</ul>
+</section>
+{% endif %}
 {% endblock %}
