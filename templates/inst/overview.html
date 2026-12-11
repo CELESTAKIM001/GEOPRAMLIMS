@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% from "_charts.html" import columns, bars %}
+{% block title %}Analytics · {{ inst.name }}{% endblock %}
+{% block content %}
+<p class="eyebrow">{{ inst.name }}</p>
+<h1>Institution analytics</h1>
+{% include "inst/_nav.html" %}
+<div class="stats">
+  <div class="stat"><span>Average score</span><b>{{ '%.0f'|format(kpi.avg) ~ '%' if kpi.avg is not none else '—' }}</b></div>
+  <div class="stat"><span>Pass rate</span><b>{{ '%.0f'|format(kpi.pass_rate) ~ '%' if kpi.pass_rate is not none else '—' }}</b></div>
+  <div class="stat"><span>Attempts / candidates</span><b>{{ kpi.attempts }} / {{ kpi.candidates }}</b></div>
+  <div class="stat"><span>Courses completed</span><b>{{ kpi.completed }} <small style="font-size:.6em;color:#bbb">of {{ kpi.students }} enrolled</small></b></div>
+</div>
+{% if not kpi.attempts %}
+<div class="card empty-art"><img src="/static/img/empty-state.webp" alt=""><p class="muted">Charts appear once students submit quizzes, CATs or exams set by your tutors.</p></div>
+{% else %}
+<div class="grid2">
+  <section class="card">
+    <h2>Activity by month</h2>
+    <p class="small muted">Submitted attempts per month.</p>
+    {{ columns(by_month, key='n', title='Attempts per month') }}
+  </section>
+  <section class="card">
+    <h2>Average score by month</h2>
+    <p class="small muted">Mean percentage of all attempts that month.</p>
+    {{ columns(by_month, key='avg', fmt='{:.0f}', unit='%', maxv=100, title='Average score per month') }}
+  </section>
+</div>
+<div class="grid2">
+  <section class="card">
+    <h2>Score distribution</h2>
+    <p class="small muted">How many attempts fell in each score band (%).</p>
+    {{ columns(hist, key='n', title='Score distribution') }}
+  </section>
+  <section class="card">
+    <h2>Recent assessments: average score</h2>
+    {{ bars(by_test, 'avg', 'title', unit='%', sub='kind') }}
+  </section>
+</div>
+{% endif %}
+<section class="card">
+  <h2>Tutors</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Tutor</th><th class="num">Assessments</th><th class="num">Courses</th><th class="num">Attempts</th><th class="num">Average</th><th class="num">Pass rate</th></tr></thead>
+    <tbody>{% for t in by_tutor %}<tr><td>{{ t.name }}</td><td class="num">{{ t.assessments }}</td><td class="num">{{ t.courses }}</td><td class="num">{{ t.n }}</td>
+      <td class="num">{{ '%.0f'|format(t.avg) ~ '%' if t.avg is not none else '—' }}</td><td class="num">{{ '%.0f'|format(t.pass_rate) ~ '%' if t.pass_rate is not none else '—' }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+<section class="card">
+  <h2>Courses</h2>
+  {% if by_course %}
+  <div class="table-wrap"><table>
+    <thead><tr><th>Course</th><th>Tutor</th><th class="num">Enrolled</th><th class="num">Completed</th><th>Average progress</th></tr></thead>
+    <tbody>{% for c in by_course %}<tr><td><b>{{ c.title }}</b></td><td>{{ c.tutor }}</td><td class="num">{{ c.enrolled }}</td><td class="num">{{ c.completed }}</td>
+      <td style="min-width:160px"><div class="bar"><span style="width: {{ c.progress|round|int }}%"></span></div><span class="small">{{ c.progress|round|int }}%</span></td></tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}<p class="empty">No courses yet.</p>{% endif %}
+</section>
+<p><a class="btn" href="/institution/students">See every student →</a></p>
+{% endblock %}

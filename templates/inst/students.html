@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Students · {{ inst.name }}{% endblock %}
+{% block content %}
+<p class="eyebrow">{{ inst.name }}</p>
+<h1>Student performance</h1>
+{% include "inst/_nav.html" %}
+<form method="get" class="row gap wrap-row">
+  <input name="q" value="{{ request.args.get('q','') }}" placeholder="Search name, reg. no. or email" class="grow" aria-label="Search">
+  <select name="sort" aria-label="Sort">{% for k, l in [('avg','Highest average'),('n','Most attempts'),('last','Most recent'),('name','Name A–Z')] %}<option value="{{ k }}" {% if sort == k %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+  <button class="btn btn-outline" type="submit">Apply</button>
+  <a class="btn btn-outline" href="?csv=1&sort={{ sort }}&q={{ request.args.get('q','') }}">CSV</a>
+</form>
+<section class="card"><div class="table-wrap"><table>
+  <thead><tr><th>Student</th><th class="num">Attempts</th><th class="num">Passed</th><th>Average</th><th class="num">Best</th><th>Last activity</th></tr></thead>
+  <tbody>{% for r in rows %}
+    <tr><td><a href="/institution/student?id={{ r.id|urlencode }}"><b>{{ r.name }}</b></a><br><span class="small muted">{{ r.reg or '' }} {{ r.email or '' }}</span></td>
+      <td class="num">{{ r.n }}</td><td class="num">{{ r.passed }}</td>
+      <td style="min-width:150px"><div class="bar"><span style="width: {{ r.avg|round|int }}%"></span></div><span class="small">{{ r.avg|round(1) }}%</span></td>
+      <td class="num">{{ r.best|round(1) }}%</td><td class="small">{{ r.last|local }}</td></tr>
+  {% else %}<tr><td colspan="6"><div class="empty-art"><img src="/static/img/empty-state.webp" alt=""><p class="muted">No results yet.</p></div></td></tr>{% endfor %}</tbody>
+</table></div></section>
+{% endblock %}

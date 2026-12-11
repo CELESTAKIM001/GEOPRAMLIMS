@@ -4,12 +4,17 @@
 {% block body_attrs %}data-watermark="{{ me.name }} · {{ me.reg_no or me.email }}"{% endblock %}
 {% block content %}
 <div class="welcome">
-  <div class="txt"><h1 style="margin-bottom:6px">Hello, {{ me.name.split(' ')[0] }}</h1><p class="muted">Your course materials, and a place to send documents to your tutor.</p></div>
+  <div class="txt"><h1 style="margin-bottom:6px">Hello, {{ me.name.split(' ')[0] }}</h1><p class="muted">Work through each course in order: study the lesson, pass its quiz, then move on.</p></div>
   <img src="/static/img/campus-walk.webp" alt="" loading="lazy">
 </div>
 <div class="cards">
-  {% for c in courses %}
-  <a class="tile" href="/learn/course/{{ c._id }}"><b>{{ c.title }}</b><span class="small muted">{{ c.code }} · {{ c.tutor_name }}</span><span class="small">{{ c.links|length }} material link(s)</span></a>
+  {% for x in items %}
+  <a class="tile" href="/learn/course/{{ x.c._id }}">
+    <div class="row between"><b>{{ x.c.title }}</b><span class="chip {{ 'success' if x.done else 'pending' }}">{{ 'Completed' if x.done else x.pct ~ '%' }}</span></div>
+    <span class="small muted">{{ x.c.code }} · {{ x.c.tutor_name }} · {{ x.c['items']|length }} steps</span>
+    <div class="bar"><span style="width: {{ x.pct }}%"></span></div>
+    <span class="btn btn-sm" style="align-self:flex-start">{{ 'Review' if x.done else ('Continue' if x.pct else 'Start') }}</span>
+  </a>
   {% else %}<div class="card empty-art" style="grid-column:1/-1"><img src="/static/img/empty-state.webp" alt=""><p class="muted">You are not enrolled in any course yet.</p></div>{% endfor %}
 </div>
 {% endblock %}

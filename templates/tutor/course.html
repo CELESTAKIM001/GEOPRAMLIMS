@@ -1,33 +1,60 @@
 {% extends "base.html" %}
 {% block title %}{{ c.title }}{% endblock %}
+{% macro act(name, label, cls='link-btn', extra={}) -%}
+<form method="post" class="inline"><input type="hidden" name="_csrf" value="{{ csrf_token }}"><input type="hidden" name="action" value="{{ name }}">{% for k, v in extra.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}<button class="{{ cls }}" type="submit">{{ label }}</button></form>
+{%- endmacro %}
 {% block content %}
 <p class="crumbs"><a href="/tutor">Dashboard</a> / {{ c.title }}</p>
 <div class="row between wrap-row">
-  <h1>{{ c.title }}</h1>
-  <div class="row gap wrap-row"><a class="btn btn-sm btn-outline" href="/learn/course/{{ c._id }}">Student view</a>
-    <form method="post"><input type="hidden" name="_csrf" value="{{ csrf_token }}"><input type="hidden" name="action" value="publish"><button class="btn btn-sm" type="submit">{{ 'Unpublish' if c.published else 'Publish to students' }}</button></form></div>
+  <h1>{{ c.title }} <span class="chip {{ 'live' if c.published else 'draft' }}">{{ 'Published' if c.published else 'Draft' }}</span></h1>
+  <div class="row gap wrap-row">
+    <a class="btn btn-sm btn-outline" href="/tutor/courses/{{ c._id }}/progress">Student progress</a>
+    <a class="btn btn-sm btn-outline" href="/learn/course/{{ c._id }}">Preview</a>
+    {{ act('publish', 'Unpublish' if c.published else 'Publish to students', 'btn btn-sm') }}
+  </div>
 </div>
-{% if created %}<div class="banner dark"><div>New student accounts; their login details were emailed: {% for x in created %}{{ x.name }} ({{ x.email }}{% if not x.emailed %}, EMAIL FAILED{% endif %}){% if not loop.last %}, {% endif %}{% endfor %}</div></div>{% endif %}
+{% if created %}<div class="banner dark">New student accounts; login details were emailed: {% for x in created %}{{ x.name }} ({{ x.email }}{% if not x.emailed %}, EMAIL FAILED{% endif %}){% if not loop.last %}, {% endif %}{% endfor %}</div>{% endif %}
+
+<section class="card">
+  <div class="row between wrap-row"><h2>Learning path ({{ c['items']|length }})</h2><span class="small muted">{{ students|length }} enrolled · {{ done }} completed</span></div>
+  <p class="small muted">Students go through these in order. A lesson quiz or CAT must be passed before the next item opens. Failing a lesson quiz sends the student back to the lesson.</p>
+  <ol class="path">
+  {% for it in c['items'] %}
+    <li class="path-item kind-{{ it.kind }}">
+      <span class="path-dot">{{ loop.index }}</span>
+      <div class="grow">
+        <a href="/tutor/courses/{{ c._id }}/items/{{ it.id }}"><b>{{ it.title }}</b></a>
+        <div class="small muted">{{ KINDS[it.kind] }} · {{ it.questions|length }} question(s){% if it.links %} · {{ it.links|length }} link(s){% endif %}{% if it.min_minutes %} · {{ it.min_minutes }} min study{% endif %}{% if it.questions %} · pass {{ it.pass_mark|round|int }}%{% endif %}
+          {% if it.kind != 'lesson' and not it.questions %} · <b style="color:var(--red)">needs questions</b>{% endif %}</div>
+      </div>
+      <span class="nowrap">{{ act('up', '↑', extra={'iid': it.id}) }}{{ act('down', '↓', extra={'iid': it.id}) }}{{ act('delete', 'Delete', 'link-btn danger', extra={'iid': it.id}) }}</span>
+    </li>
+  {% else %}<li class="empty">Nothing yet. Add your first lesson below.</li>{% endfor %}
+  </ol>
+  <form method="post" class="row gap wrap-row mt">
+    <input type="hidden" name="_csrf" value="{{ csrf_token }}"><input type="hidden" name="action" value="add_item">
+    <select name="kind" aria-label="Type">{% for k, v in KINDS.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select>
+    <input name="title" placeholder="Title, e.g. Lesson 1: What is a map?" class="grow" aria-label="Title" required>
+    <button class="btn" type="submit">+ Add</button>
+  </form>
+</section>
+
 <div class="grid2">
   <section class="card">
     <h2>Details</h2>
     <form method="post" class="form"><input type="hidden" name="_csrf" value="{{ csrf_token }}"><input type="hidden" name="action" value="details">
       <label>Title<input name="title" value="{{ c.title }}" required></label><label>Code<input name="code" value="{{ c.code }}"></label>
       <label>Description<textarea name="description" rows="3">{{ c.description }}</textarea></label>
+      <label>Auto-submit quizzes after this many violations (0 = only record)<input type="number" name="max_violations" min="0" value="{{ c.max_violations if c.max_violations is not none else 3 }}"></label>
       <button class="btn btn-sm" type="submit">Save</button></form>
   </section>
   <section class="card">
-    <h2>Google Drive materials</h2>
-    <p class="small muted">Videos and files stay in Google Drive. Share the folder as "Anyone with the link" or with your students' emails, then paste the link here.</p>
-    {% for l in c.links %}
-      <div class="drive-link"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7h6l2 2h10v10H3z"/></svg></span>
-        <span class="grow"><b>{{ l.title }}</b><br><span class="small muted">{{ l.note or l.url[:60] }}</span></span>
-        <form method="post"><input type="hidden" name="_csrf" value="{{ csrf_token }}"><input type="hidden" name="action" value="unlink"><input type="hidden" name="id" value="{{ l.id }}"><button class="link-btn danger" type="submit">Remove</button></form></div>
-    {% endfor %}
+    <h2>Course materials</h2>
+    <p class="small muted">Optional. A Google Drive folder, a zip of all the videos, or notes. Lesson-specific videos go inside each lesson.</p>
+    {% for l in c.links %}<div class="drive-link"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 7h6l2 2h10v10H3z"/></svg></span>
+      <span class="grow"><b>{{ l.title }}</b><br><span class="small muted">{{ l.note or l.url[:60] }}</span></span>{{ act('unlink', 'Remove', 'link-btn danger', extra={'id': l.id}) }}</div>{% endfor %}
     <form method="post" class="form"><input type="hidden" name="_csrf" value="{{ csrf_token }}"><input type="hidden" name="action" value="link">
-      <label>Title<input name="title" placeholder="e.g. Week 1 videos"></label>
-      <label>Google Drive link<input type="url" name="url" placeholder="https://drive.google.com/drive/folders/..." required></label>
-      <label>Note (optional)<input name="note"></label>
+      <div class="grid2"><label>Title<input name="title" placeholder="All videos (zip)"></label><label>Link<input type="url" name="url" placeholder="https://drive.google.com/..." required></label></div>
       <button class="btn btn-sm btn-outline" type="submit">Add link</button></form>
   </section>
 </div>
@@ -37,13 +64,13 @@
     <form method="post" class="form"><input type="hidden" name="_csrf" value="{{ csrf_token }}"><input type="hidden" name="action" value="enrol">
       <label>One per line: <code>Full name, email, reg. no.</code><textarea name="lines" rows="3" required placeholder="Jane Wanjiku, jane@example.com, E032-01-0001/2023"></textarea></label>
       <button class="btn btn-sm btn-outline" type="submit">Enrol &amp; email login details</button></form>
-    <ul class="list scroll">{% for s in students %}<li class="row between"><span>{{ s.name }} <span class="small muted">{{ s.email }}</span></span>
-      <form method="post"><input type="hidden" name="_csrf" value="{{ csrf_token }}"><input type="hidden" name="action" value="remove"><input type="hidden" name="uid" value="{{ s._id }}"><button class="link-btn danger" type="submit">Remove</button></form></li>{% else %}<li class="empty">No students yet.</li>{% endfor %}</ul>
+    <ul class="list scroll">{% for s in students %}{% set p = progs.get(s._id) %}<li class="row between gap"><span class="grow">{{ s.name }} <span class="small muted">{{ s.email }}</span><div class="bar" style="margin-top:4px"><span style="width: {{ pct(p) }}%"></span></div></span>
+      <span class="small nowrap">{{ 'Done' if p and p.completed_at else pct(p) ~ '%' }}</span>{{ act('remove', 'Remove', 'link-btn danger', extra={'uid': s._id}) }}</li>{% else %}<li class="empty">No students yet.</li>{% endfor %}</ul>
   </section>
   <section class="card">
     <h2>Documents students sent you</h2>
-    <p class="small muted">They arrive in your email ({{ me.email }}). Only this log is kept.</p>
-    <ul class="list">{% for d in subs %}<li><b>{{ d.from_name }}</b> · {{ d.filename }} <span class="small muted">{{ d.created|local }}{% if not d.emailed %} · NOT DELIVERED{% endif %}</span>{% if d.note %}<br><span class="small">{{ d.note }}</span>{% endif %}</li>{% else %}<li class="empty">None yet.</li>{% endfor %}</ul>
+    <p class="small muted">They arrive in your email ({{ me.email }}); only this log is kept.</p>
+    <ul class="list">{% for d in subs %}<li><b>{{ d.from_name }}</b> · {{ d.filename }} <span class="small muted">{{ d.created|local }}{% if not d.emailed %} · NOT DELIVERED{% endif %}</span></li>{% else %}<li class="empty">None yet.</li>{% endfor %}</ul>
   </section>
 </div>
 {% endblock %}

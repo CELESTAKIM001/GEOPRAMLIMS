@@ -19,11 +19,19 @@ def is_open(a):
                 and (not a.get("close_at") or t <= a["close_at"]))
 
 
+def source(t):
+    """The question set behind an attempt: a shared assessment, or a quiz/CAT/exam inside a course."""
+    if t.get("course_id"):
+        from courses import item_source
+        return item_source(t["course_id"], t["item_id"])
+    return get_db().assessments.find_one({"_id": t["assessment_id"]})
+
+
 def finalize(t, reason="submitted"):
     if t.get("submitted"):
         return t
     db = get_db()
-    a = db.assessments.find_one({"_id": t["assessment_id"]})
+    a = source(t)
     answers = t.get("answers") or {}
     score = 0.0
     for q in a.get("questions", []):
@@ -31,8 +39,15 @@ def finalize(t, reason="submitted"):
         if right and answers.get(q["id"]) == right:
             score += float(q.get("marks") or 0)
     upd = {"score": score, "max_score": a_total(a), "submitted": now(), "reason": reason}
-    db.attempts.update_one({"_id": t["_id"], "submitted": None}, {"$set": upd})
-    return db.attempts.find_one({"_id": t["_id"]})
+    upd["pct"] = round(100 * score / upd["max_score"], 1) if upd["max_score"] else 0.0
+    upd["pass_mark"] = float(a.get("pass_mark") or 50)
+    upd["passed"] = upd["pct"] >= upd["pass_mark"]
+    res = db.attempts.update_one({"_id": t["_id"], "submitted": None}, {"$set": upd})
+    t = db.attempts.find_one({"_id": t["_id"]})
+    if res.modified_count and t.get("course_id"):
+        from courses import on_attempt_finished
+        on_attempt_finished(t)
+    return t
 
 
 def expire_if_due(t):
@@ -73,6 +88,8 @@ def start_attempt(a, name, email, reg, ident):
     if a.get("close_at") and (deadline is None or a["close_at"] < deadline):
         deadline = a["close_at"]
     t = {"token": secrets.token_urlsafe(24), "assessment_id": a["_id"], "name": name or email, "email": email or None,
+         "institution_id": a.get("institution_id"), "tutor_id": a.get("tutor_id"), "kind": a.get("kind"),
+         "title": a.get("title"),
          "reg": reg or None, "identity": ident, "started": start, "deadline": deadline, "submitted": None,
          "order": order, "answers": {}, "violations": 0, "logs": [], "takeover": False,
          "ip": request.headers.get("X-Forwarded-For", request.remote_addr), "ua": request.headers.get("User-Agent", "")[:300]}
@@ -190,7 +207,7 @@ def take(token):
     t = owned(token)
     if t.get("submitted"):
         return redirect(url_for("exam.result", token=token))
-    a = get_db().assessments.find_one({"_id": t["assessment_id"]})
+    a = source(t)
     qmap = {q["id"]: q for q in a.get("questions", [])}
     questions = []
     for qid in t["order"]["q"]:
@@ -231,7 +248,7 @@ def api_violation(token):
     kind = str((request.get_json(silent=True) or {}).get("kind", "unknown"))[:60]
     get_db().attempts.update_one({"_id": t["_id"]}, {"$inc": {"violations": 1}, "$push": {"logs": {"kind": kind, "at": now()}}})
     t = get_db().attempts.find_one({"_id": t["_id"]})
-    a = get_db().assessments.find_one({"_id": t["assessment_id"]})
+    a = source(t)
     limit = int(a.get("max_violations") or 0)
     if limit and t["violations"] >= limit:
         finalize(t, "violations")
@@ -250,7 +267,9 @@ def result(token):
     t = owned(token)
     if not t.get("submitted"):
         return redirect(url_for("exam.take", token=token))
-    a = get_db().assessments.find_one({"_id": t["assessment_id"]})
+    if t.get("course_id"):
+        return redirect(url_for("courses.item", cid=t["course_id"], iid=t["item_id"], r=token))
+    a = source(t)
     closed = bool(a.get("close_at") and now() > a["close_at"])
     review = []
     if a.get("show_answers") and closed:

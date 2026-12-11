@@ -12,11 +12,12 @@
       <tr><th>Candidates paid</th><td>{{ a.paid_seats or 0 }}</td></tr>
       <tr><th>Results analysis</th><td>{{ 'Paid' if a.paid_analysis else ('Planned' if a.plan_analysis else 'Not added') }}</td></tr>
     </table>
+    {% if payer[0] == 'institution' %}<p class="banner dark small">Your institution pays: invoices go to <b>{{ payer[2].attention }}</b> ({{ payer[2].name }}).</p>{% endif %}
     {% if q.lines %}
       <h3 class="mt">Amount due now</h3>
       {% set d = q %}{% include "tutor/_lines.html" %}
       <form method="post" class="mt"><input type="hidden" name="_csrf" value="{{ csrf_token }}">
-        <button class="btn btn-block" type="submit" {% if not ok %}disabled{% endif %}>{{ 'Activate (no charge)' if q.total == 0 else 'Create invoice & pay with M-Pesa' }}</button></form>
+        <button class="btn btn-block" type="submit" {% if not ok %}disabled{% endif %}>{{ 'Activate (no charge)' if q.total == 0 else ('Send invoice to my institution' if payer[0] == 'institution' else 'Create invoice & pay with M-Pesa') }}</button></form>
       <p class="small muted">Calculated from the current GEOPRAM rates. The invoice is also emailed to you.</p>
     {% else %}
       <div class="banner dark mt"><b>Everything planned is paid.</b> <a class="btn btn-sm btn-light" href="/tutor/assessments/{{ a._id }}/share">Share it</a></div>

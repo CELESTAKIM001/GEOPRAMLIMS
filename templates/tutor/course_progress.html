@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Progress · {{ c.title }}{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="/tutor/courses/{{ c._id }}">{{ c.title }}</a> / Student progress</p>
+<div class="row between wrap-row"><h1>Student progress</h1><a class="btn btn-sm btn-outline" href="?csv=1">Download CSV</a></div>
+<section class="card"><div class="table-wrap"><table class="report">
+  <thead><tr><th>Student</th><th>Progress</th>{% for it in c['items'] %}<th title="{{ it.title }}">{{ loop.index }}<br><span class="small muted">{{ KINDS[it.kind] }}</span></th>{% endfor %}</tr></thead>
+  <tbody>{% for r in rows %}
+    <tr><td><b>{{ r.s.name }}</b><br><span class="small muted">{{ r.s.reg_no or r.s.email }}</span></td>
+      <td style="min-width:120px"><div class="bar"><span style="width: {{ r.pct }}%"></span></div><span class="small">{{ 'Completed' if r.p and r.p.completed_at else r.pct ~ '%' }}</span></td>
+      {% for it, st in r.states %}
+        <td class="cell {{ 'done' if st.status == 'passed' else ('part' if st.status == 'failed' else '') }}" title="{{ it.title }}">
+          {% if st.status == 'passed' %}✓{% if st.best %} {{ st.best|round|int }}%{% endif %}{% elif st.status == 'failed' %}✗ {{ st.last_pct|round|int }}%<br>
+            <form method="post" action="/tutor/courses/{{ c._id }}/reset/{{ r.s._id }}/{{ it.id }}" class="inline"><input type="hidden" name="_csrf" value="{{ csrf_token }}"><button class="link-btn" type="submit" style="font-size:.72rem">reset</button></form>
+          {% elif st.locked %}<span class="muted">·</span>{% else %}open{% endif %}</td>
+      {% endfor %}</tr>
+  {% else %}<tr><td colspan="{{ c['items']|length + 2 }}" class="empty">No students enrolled.</td></tr>{% endfor %}</tbody>
+</table></div>
+<p class="small muted">✓ passed (best score) · ✗ last attempt not passed · open = available now · · = still locked. "reset" gives a student fresh attempts.</p></section>
+{% endblock %}

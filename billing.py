@@ -55,11 +55,12 @@ def open_invoice(a, user):
     if not has:
         return None
     existing = db.invoices.find_one({"assessment_id": a["_id"], "status": "unpaid"})
+    payer, payer_id, bill_to = payer_for(user)
     doc = {
         "assessment_id": a["_id"], "assessment_title": a["title"], "kind": a["kind"],
         "tutor_id": a["tutor_id"], "institution_id": a.get("institution_id"),
-        "bill_to": {"name": user["name"], "email": user["email"], "phone": user.get("phone", ""),
-                    "institution": user.get("institution_name", "")},
+        "payer": payer, "payer_id": payer_id, "bill_to": bill_to,
+        "requested_by": {"name": user["name"], "email": user["email"]},
         "lines": q["lines"], "subtotal": q["subtotal"], "vat_percent": q["vat_percent"], "vat": q["vat"],
         "total": q["total"], "currency": q["currency"],
         "grants": {"seats": q["seats"], "analysis": q["analysis"]},
@@ -71,6 +72,31 @@ def open_invoice(a, user):
     doc.update({"number": next_number("INV"), "status": "unpaid", "created": now()})
     doc["_id"] = db.invoices.insert_one(doc).inserted_id
     return doc
+
+
+def payer_for(tutor):
+    """Tutors added by their institution (invited) are billed to the institution owner;
+    tutors who registered themselves pay their own invoices."""
+    db = get_db()
+    inst = db.institutions.find_one({"_id": tutor.get("institution_id")}) if tutor.get("institution_id") else None
+    owner = db.users.find_one({"_id": inst.get("owner_id")}) if inst and inst.get("owner_id") else None
+    if tutor.get("billing") == "institution" and owner and owner["_id"] != tutor["_id"]:
+        return "institution", owner["_id"], {"name": inst["name"], "email": owner["email"], "phone": owner.get("phone", ""),
+                                             "institution": inst["name"], "attention": owner["name"]}
+    return "tutor", tutor["_id"], {"name": tutor["name"], "email": tutor["email"], "phone": tutor.get("phone", ""),
+                                   "institution": tutor.get("institution_name", "")}
+
+
+def can_view(user, inv):
+    if not user or not inv:
+        return False
+    if inv.get("tutor_id") == user["_id"] or inv.get("payer_id") == user["_id"]:
+        return True
+    return user.get("inst_role") == "owner" and inv.get("institution_id") == user.get("institution_id")
+
+
+def can_pay(user, inv):
+    return bool(user and inv and inv.get("payer_id", inv.get("tutor_id")) == user["_id"])
 
 
 def mark_paid(invoice, method, mpesa_receipt=None, payment_id=None):

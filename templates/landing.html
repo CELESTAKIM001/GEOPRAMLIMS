@@ -1,91 +1,67 @@
 {% extends "base.html" %}
 {% block body_class %}landing{% endblock %}
-{% block head %}<link rel="preload" as="image" href="/static/img/hero-students-phones.webp" media="(min-width: 700px)"><link rel="preload" as="image" href="/static/img/hero-mobile.webp" media="(max-width: 699px)">{% endblock %}
+{% block head %}<link rel="preload" as="image" href="/static/img/hero-students-phones.webp">{% endblock %}
 {% block content %}
-<section class="hero2">
-  <picture>
-    <source media="(max-width: 699px)" srcset="/static/img/hero-mobile.webp">
-    <img class="bg" src="/static/img/hero-students-phones.webp" alt="University students using phones on campus steps" fetchpriority="high">
-  </picture>
-  <div class="inner">
-    <span class="eyebrow">GEOPRAM TECHNOLOGIES</span>
-    <h1>Set exams in minutes. Students sit them on any phone.</h1>
-    <p class="lead">Quizzes, CATs, RATs and exams for schools, colleges and universities. Share by link or QR code, stop copying, and get marked results and reports automatically.</p>
-    <div class="row gap wrap-row">
-      <a class="btn" href="/register">Register your institution</a>
-      <a class="btn btn-light" href="/login">Tutor log in</a>
+<section class="lhero">
+  <div class="lhero-in">
+    <div class="lhero-txt">
+      <span class="eyebrow">GEOPRAM LIMS</span>
+      <h1>Set exams in minutes. Students sit them on any phone.</h1>
+      <p class="lead">Quizzes, CATs, RATs, exams and step-by-step courses for schools, colleges and universities, with automatic marking, reports and M-Pesa billing.</p>
+      <div class="row gap wrap-row">
+        <a class="btn" href="/register">Register your institution</a>
+        <a class="btn btn-outline" href="/login">Log in</a>
+      </div>
+      <ul class="ticks"><li>Phones, tablets &amp; laptops</li><li>Share by link or QR</li><li>Results in seconds</li></ul>
     </div>
-    <div class="trust"><span>Works on phones, tablets &amp; laptops</span><span>Pay by M-Pesa</span><span>Results in seconds</span></div>
-  </div>
-</section>
-
-<section class="section" id="how">
-  <h2 class="big">Everything a tutor needs, nothing extra</h2>
-  <p class="sub">Your institution registers once. Each tutor then sets assessments, pays only for what they run, and shares them with students.</p>
-
-  <div class="feature">
-    <img src="/static/img/tutor-setting-exam.webp" alt="Lecturer creating an online quiz on a laptop" loading="lazy" width="1400" height="933">
-    <div class="ftext">
-      <p class="eyebrow">For tutors</p>
-      <h3>Create a quiz, CAT, RAT or exam</h3>
-      <p>Type questions one by one, or paste a whole paper at once. Set the opening time, time limit, attempts and marks.</p>
-      <ul><li>Shuffled questions and choices for every student</li><li>Automatic marking, with correct answers never sent to the phone</li><li>Choose who can sit it: access code, school email, or your own list</li></ul>
-    </div>
-  </div>
-
-  <div class="feature flip">
-    <img src="/static/img/qr-scan.webp" alt="Student scanning a QR code on a notice board" loading="lazy" width="1000" height="1000" style="aspect-ratio:1/1">
-    <div class="ftext">
-      <p class="eyebrow">Share instantly</p>
-      <h3>One link. One QR code.</h3>
-      <p>Print the QR code, drop the link in the class WhatsApp group, or send it by email. Students open it and start; no app to install.</p>
-    </div>
-  </div>
-
-  <div class="feature">
-    <img src="/static/img/exam-lab.webp" alt="Students sitting an online exam on laptops with an invigilator" loading="lazy" width="1400" height="933">
-    <div class="ftext">
-      <p class="eyebrow">Secure</p>
-      <h3>Built to discourage cheating</h3>
-      <ul><li>Copying, pasting, right-click and printing are blocked</li><li>Leaving the page or switching apps is recorded, with auto-submit after your limit</li><li>Every screen carries the student's name as a watermark</li><li>Full screen and Safe Exam Browser options for laptops</li></ul>
-    </div>
-  </div>
-
-  <div class="feature flip">
-    <img src="/static/img/institution-team.webp" alt="Administrators reviewing exam results charts" loading="lazy" width="1400" height="933">
-    <div class="ftext">
-      <p class="eyebrow">Results &amp; reports</p>
-      <h3>Marks the moment students finish</h3>
-      <p>See every score, duration and rule violation, download CSV, and get a full report by email. Add the analysis option for grade distribution, pass rate and how hard each question was.</p>
+    <div class="lhero-art">
+      <img src="/static/img/hero-students-phones.webp" alt="Students using phones on campus" width="1920" height="1080" fetchpriority="high">
+      <div class="float f1"><b>A+</b><span>Marked automatically</span></div>
+      <div class="float f2"><span class="dot"></span>Payment successful</div>
     </div>
   </div>
 </section>
 
-<div class="band">
-  <section class="section">
-    <h2 class="big" style="color:#fff">How it works</h2>
+<section class="lsec" id="how">
+  <div class="lhead"><h2>Everything in one place</h2><p>One registration for the institution. Tutors set, share and mark; the institution sees how every student is doing.</p></div>
+  <div class="fgrid">
+    <article class="fcard"><img src="/static/img/tutor-setting-exam.webp" alt="" loading="lazy"><div><h3>Set any assessment</h3><p>Type questions or paste a whole paper. Timers, attempts and shuffling built in.</p></div></article>
+    <article class="fcard"><img src="/static/img/qr-scan.webp" alt="" loading="lazy"><div><h3>Share by link or QR</h3><p>Print the QR, post the link on WhatsApp, or limit it to school emails.</p></div></article>
+    <article class="fcard"><img src="/static/img/tablet-learning.webp" alt="" loading="lazy"><div><h3>Courses that unlock in order</h3><p>Lesson, quiz, next lesson. Fail the quiz and the lesson comes first again. CATs in between, an exam at the end.</p></div></article>
+    <article class="fcard"><img src="/static/img/exam-lab.webp" alt="" loading="lazy"><div><h3>Built against cheating</h3><p>No copy or paste, name watermark, app-switch alerts, full screen and Safe Exam Browser.</p></div></article>
+  </div>
+</section>
+
+<section class="lsec split">
+  <img src="/static/img/institution-team.webp" alt="Administrators reviewing results charts" loading="lazy">
+  <div>
+    <p class="eyebrow">For institutions</p>
+    <h2>See every student's performance</h2>
+    <ul class="ticks col">
+      <li>Scores by month, pass rates and score spread in charts</li>
+      <li>Each student's results over time, across all tutors</li>
+      <li>Course progress and completions</li>
+      <li>One invoice for the tutors you add; pay by M-Pesa, receipt by email</li>
+    </ul>
+    <a class="btn" href="/register">Get started</a>
+  </div>
+</section>
+
+<section class="lsteps">
+  <div class="lsec">
     <div class="steps">
-      <div class="step"><b>Register</b><span>Create your institution and confirm your email with a code.</span></div>
-      <div class="step"><b>Get verified</b><span>GEOPRAM checks your institution. Upload a letter or ID if asked.</span></div>
-      <div class="step"><b>Set &amp; pay</b><span>Add questions and the number of students. The invoice is worked out for you; pay by M-Pesa.</span></div>
-      <div class="step"><b>Share &amp; mark</b><span>Share the link or QR code. Results and your receipt arrive by email.</span></div>
+      <div class="step"><b>Register</b><span>Create the institution; confirm your email with a code.</span></div>
+      <div class="step"><b>Get verified</b><span>GEOPRAM checks your institution.</span></div>
+      <div class="step"><b>Set &amp; pay</b><span>The invoice is worked out for you. Pay with M-Pesa.</span></div>
+      <div class="step"><b>Share &amp; track</b><span>Students sit it; results and reports arrive automatically.</span></div>
     </div>
-  </section>
-</div>
-
-<section class="section">
-  <div class="gallery" aria-hidden="true">
-    <img src="/static/img/campus-walk.webp" alt="" loading="lazy">
-    <img src="/static/img/tablet-learning.webp" alt="" loading="lazy">
-    <img src="/static/img/results-report.webp" alt="" loading="lazy">
-    <img src="/static/img/hero-mobile.webp" alt="" loading="lazy">
   </div>
 </section>
 
-<section class="section" style="padding-top:0">
+<section class="lsec">
   <div class="cta">
-    <div><h2>Ready for your next CAT?</h2><p style="margin:6px 0 0;color:#FFE5E8">Register your institution; it takes two minutes.</p></div>
-    <a class="btn btn-light" href="/register">Get started</a>
+    <div><h2>Ready for your next CAT?</h2><p style="margin:6px 0 0;color:#FFE5E8">Registration takes two minutes. <a href="/pricing" style="color:#fff">See pricing</a></p></div>
+    <a class="btn btn-light" href="/register">Register your institution</a>
   </div>
 </section>
 {% endblock %}

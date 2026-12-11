@@ -2,7 +2,8 @@
 {% block preheader %}Invoice {{ inv.number }}: {{ inv.currency }} {{ inv.total|money }}. Pay by M-Pesa.{% endblock %}
 {% block heading %}Invoice {{ inv.number }}{% endblock %}
 {% block body %}
-<p style="margin:0 0 12px">Hello {{ inv.bill_to.name.split(' ')[0] }},</p>
+<p style="margin:0 0 12px">Hello {{ (inv.bill_to.attention or inv.bill_to.name).split(' ')[0] }},</p>
+{% if inv.payer == 'institution' %}<p style="margin:0 0 12px"><b>{{ inv.requested_by.name }}</b> set up an assessment for <b>{{ inv.bill_to.name }}</b>. As your institution added this tutor, the institution pays.</p>{% endif %}
 <p style="margin:0 0 6px">Here is the invoice for <b>{{ inv.kind }}: {{ inv.assessment_title }}</b>, calculated from your settings and the GEOPRAM rates.</p>
 {% include "email/_lines.html" %}
 {% set href = pay_url ~ '#pay' %}{% set label = 'Pay with M-Pesa' %}{% include "email/_button.html" %}

@@ -1,0 +1,7 @@
+{% extends "email/base.html" %}
+{% block heading %}{{ 'Congratulations, course completed!' if student else name ~ ' completed ' ~ course.title }}{% endblock %}
+{% block body %}
+{% if student %}<p style="margin:0 0 12px">Well done, {{ name.split(' ')[0] }}. You passed every lesson, CAT and the final exam of <b>{{ course.title }}</b>.</p>
+{% else %}<p style="margin:0 0 12px"><b>{{ name }}</b> has passed every step of <b>{{ course.title }}</b>.</p>{% endif %}
+{% set href = base_url ~ ('/learn/course/' ~ course._id if student else '/tutor/courses/' ~ course._id ~ '/progress') %}{% set label = 'Open the course' if student else 'See progress' %}{% include "email/_button.html" %}
+{% endblock %}

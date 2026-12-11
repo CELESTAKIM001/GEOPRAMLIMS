@@ -6,7 +6,7 @@
     <p class="eyebrow">{{ me.institution_name }}</p>
     <h1 style="margin-bottom:6px">Hello, {{ me.name.split(' ')[0] }}</h1>
     <p class="muted">Set a quiz, CAT, RAT or exam, pay for the candidates you need, and share it.</p>
-    <div class="row gap wrap-row"><a class="btn" href="/tutor/assessments/new">+ New assessment</a><a class="btn btn-outline" href="#courses">Courses</a></div>
+    <div class="row gap wrap-row"><a class="btn" href="/tutor/assessments/new">+ New assessment</a><a class="btn btn-outline" href="#courses">Courses</a>{% if me.inst_role == 'owner' %}<a class="btn btn-outline" href="/institution">Institution analytics</a>{% endif %}</div>
   </div>
   <img src="/static/img/tutor-setting-exam.webp" alt="" loading="lazy">
 </div>
@@ -18,8 +18,11 @@
   <a class="btn btn-sm" href="/tutor/institution">Send a document</a>
 </div>
 {% endif %}
+{% for inv in waiting %}
+<div class="banner"><div class="grow">Invoice <b>{{ inv.number }}</b> for {{ inv.assessment_title }} ({{ inv.currency }} {{ inv.total|money }}) is with <b>{{ inv.bill_to.attention or inv.bill_to.name }}</b> to pay.</div><a class="btn btn-sm btn-outline" href="/tutor/invoices/{{ inv._id }}">View</a></div>
+{% endfor %}
 {% for inv in unpaid %}
-<div class="banner"><div class="grow">Invoice <b>{{ inv.number }}</b> for {{ inv.assessment_title }} is waiting: <b>{{ inv.currency }} {{ inv.total|money }}</b></div><a class="btn btn-sm" href="/tutor/invoices/{{ inv._id }}#pay">Pay with M-Pesa</a></div>
+<div class="banner"><div class="grow">Invoice <b>{{ inv.number }}</b> for {{ inv.assessment_title }}{% if inv.payer == 'institution' %} (requested by {{ inv.requested_by.name }}){% endif %} is waiting: <b>{{ inv.currency }} {{ inv.total|money }}</b></div><a class="btn btn-sm" href="/tutor/invoices/{{ inv._id }}#pay">Pay with M-Pesa</a></div>
 {% endfor %}
 
 <section class="card">
@@ -41,11 +44,11 @@
 
 <section class="card" id="courses">
   <h2>Courses &amp; materials</h2>
-  <p class="muted small">Share Google Drive folders with enrolled students, and receive their documents by email.</p>
+  <p class="muted small">Learning paths: lessons (videos optional) with a quiz after each, CATs in between and a final exam.</p>
   <div class="cards">
     {% for c in courses %}
     <a class="tile" href="/tutor/courses/{{ c._id }}"><div class="row between"><b>{{ c.title }}</b><span class="chip {{ 'live' if c.published else 'draft' }}">{{ 'Published' if c.published else 'Draft' }}</span></div>
-      <span class="small muted">{{ c.code }} · {{ c.links|length }} link(s) · {{ c.students|length }} student(s)</span></a>
+      <span class="small muted">{{ c.code }} · {{ c['items']|length }} step(s) · {{ c.students|length }} student(s)</span></a>
     {% endfor %}
     <form method="post" action="/tutor/courses/new" class="tile">
       <input type="hidden" name="_csrf" value="{{ csrf_token }}">

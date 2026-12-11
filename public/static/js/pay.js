@@ -69,7 +69,7 @@
         var d = document.createElement("div"); var a = document.createElement("span"); var b = document.createElement("b");
         a.textContent = r[0]; b.textContent = r[1]; d.appendChild(a); d.appendChild(b); rbox.appendChild(d);
       });
-      btn("Publish & share the assessment", "", null, j.next_url);
+      btn(j.next_label || "Continue", "", null, j.next_url);
       btn("View receipt", "btn-outline", null, j.receipt_url);
       return;
     }

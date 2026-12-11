@@ -104,7 +104,7 @@ def register():
 
         uid_doc = {"name": name, "email": email, "phone": phone, "role": "tutor",
                    "password": generate_password_hash(pw), "email_verified": False, "status": "active",
-                   "created": now()}
+                   "billing": "self", "created": now()}
         if mode == "join":
             uid_doc.update({"institution_id": inst["_id"], "institution_name": inst["name"], "inst_role": "member"})
         else:

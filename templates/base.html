@@ -13,6 +13,7 @@
 <meta property="og:url" content="{{ base_url }}{{ request.path }}">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" type="image/png" href="/static/img/favicon.png">
+<link rel="apple-touch-icon" href="/static/img/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -24,7 +25,7 @@
 <a class="skip" href="#main">Skip to content</a>
 <header class="topbar">
   <a class="brand" href="/">
-    <img src="/static/img/logo.svg" alt="" width="34" height="34">
+    <img src="/static/img/logo-128.png" alt="" width="34" height="34">
     <span>GEOPRAM <span style="font-weight:500">LIMS</span></span>
   </a>
   {% block nav %}
@@ -36,6 +37,7 @@
     {% if me and me.role == 'tutor' %}
       <a href="/tutor">Dashboard</a>
       <a href="/tutor/invoices">Invoices</a>
+      {% if me.inst_role == 'owner' %}<a href="/institution">Analytics</a>{% endif %}
       <a href="/tutor/institution">Institution</a>
     {% elif me %}
       <a href="/learn">My courses</a>

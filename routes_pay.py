@@ -4,7 +4,7 @@ import hmac
 from flask import Blueprint, abort, current_app, jsonify, render_template, request, url_for
 
 import mpesa
-from billing import mark_paid
+from billing import can_pay, can_view, mark_paid
 from core import admin_copy_email, cfg, current_user, get_db, login_required, norm_phone, now, oid, settings
 from mailer import send_email
 
@@ -14,6 +14,9 @@ TIMEOUT_S = 120
 
 def send_receipt(inv):
     cc = [admin_copy_email()] if settings().get("copy_receipts_to_admin") else []
+    req = (inv.get("requested_by") or {}).get("email")
+    if req and req != inv["bill_to"]["email"]:
+        cc.append(req)
     return send_email(inv["bill_to"]["email"], f"Receipt {inv['receipt_number']}: payment received", "receipt",
                       inv=inv, cc=cc, url=cfg("PUBLIC_BASE_URL") + url_for("pay.receipt", iid=inv["_id"]))
 
@@ -50,7 +53,9 @@ def view(p):
         out.update({"receipt_number": inv.get("receipt_number"), "mpesa_receipt": p.get("mpesa_receipt") or inv.get("mpesa_receipt"),
                     "email": inv["bill_to"]["email"], "receipt_emailed": p.get("receipt_emailed", True),
                     "receipt_url": url_for("pay.receipt", iid=inv["_id"]),
-                    "next_url": url_for("tutor.share", aid=inv["assessment_id"])})
+                    "next_url": url_for("tutor.share", aid=inv["assessment_id"]) if inv.get("payer") != "institution"
+                    else url_for("tutor.invoices"),
+                    "next_label": "Publish & share the assessment" if inv.get("payer") != "institution" else "Back to invoices"})
     return out
 
 
@@ -59,8 +64,8 @@ def view(p):
 def stk(iid):
     me = current_user()
     db = get_db()
-    inv = db.invoices.find_one({"_id": oid(iid), "tutor_id": me["_id"]})
-    if not inv:
+    inv = db.invoices.find_one({"_id": oid(iid)})
+    if not can_pay(me, inv):
         abort(404)
     if inv["status"] == "paid":
         return jsonify(status="success", message="Already paid.", receipt_url=url_for("pay.receipt", iid=inv["_id"]))
@@ -72,7 +77,7 @@ def stk(iid):
     recent = db.payments.find_one({"invoice_id": inv["_id"], "status": "pending"}, sort=[("created", -1)])
     if recent and (now() - recent["created"]).total_seconds() < TIMEOUT_S:
         return jsonify(view(recent))
-    p = {"invoice_id": inv["_id"], "invoice_number": inv["number"], "tutor_id": me["_id"], "phone": phone,
+    p = {"invoice_id": inv["_id"], "invoice_number": inv["number"], "payer_id": me["_id"], "phone": phone,
          "amount": int(inv["total"]), "status": "pending", "message": "Sending the request to your phone…",
          "created": now(), "simulated": mpesa.simulate()}
     p["_id"] = db.payments.insert_one(p).inserted_id
@@ -89,7 +94,7 @@ def stk(iid):
 @login_required("tutor")
 def status(pid):
     db = get_db()
-    p = db.payments.find_one({"_id": oid(pid), "tutor_id": current_user()["_id"]})
+    p = db.payments.find_one({"_id": oid(pid), "payer_id": current_user()["_id"]})
     if not p:
         abort(404)
     if p["status"] == "pending":
@@ -141,7 +146,7 @@ def callback(secret):
 @bp.route("/pay/receipt/<iid>")
 @login_required("tutor")
 def receipt(iid):
-    inv = get_db().invoices.find_one({"_id": oid(iid), "tutor_id": current_user()["_id"], "status": "paid"})
-    if not inv:
+    inv = get_db().invoices.find_one({"_id": oid(iid), "status": "paid"})
+    if not can_view(current_user(), inv):
         abort(404)
     return render_template("tutor/receipt.html", inv=inv)

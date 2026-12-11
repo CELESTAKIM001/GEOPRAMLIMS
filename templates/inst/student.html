@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% from "_charts.html" import line %}
+{% block title %}{{ name }}{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="/institution/students">Students</a> / {{ name }}</p>
+<h1>{{ name }}</h1>
+<p class="muted">{{ reg or '' }} {{ email or '' }}</p>
+<div class="stats">
+  <div class="stat"><span>Attempts</span><b>{{ s.n }}</b></div>
+  <div class="stat"><span>Average</span><b>{{ s.avg|round(1) }}%</b></div>
+  <div class="stat"><span>Pass rate</span><b>{{ s.pass_rate|round|int }}%</b></div>
+  <div class="stat"><span>Best</span><b>{{ s.best|round(1) }}%</b></div>
+</div>
+<section class="card">
+  <h2>Scores over time</h2>
+  <p class="small muted">Each dot is one attempt: black = passed, red = not passed.</p>
+  {{ line(trend, title='Scores over time', mark=50) }}
+</section>
+<div class="grid2">
+  <section class="card">
+    <h2>Attempts</h2>
+    <div class="table-wrap"><table>
+      <thead><tr><th>When</th><th>What</th><th class="num">Score</th><th>Result</th></tr></thead>
+      <tbody>{% for t in ts %}<tr><td class="small">{{ t.submitted|local }}</td><td>{{ t.title or '' }} <span class="badge badge-dark">{{ t.kind or '' }}</span></td>
+        <td class="num">{{ pct(t)|round(1) }}%</td><td><span class="chip {{ 'success' if passed(t) else 'failed' }}">{{ 'passed' if passed(t) else 'not passed' }}</span>{% if t.violations %} <span class="badge badge-red">{{ t.violations }} violation(s)</span>{% endif %}</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </section>
+  <section class="card">
+    <h2>Courses</h2>
+    {% for c in courses %}<div style="margin-bottom:12px"><div class="row between"><b>{{ c.title }}</b><span class="small">{{ 'Completed' if c.done else c.pct ~ '%' }}</span></div><div class="bar"><span style="width: {{ c.pct }}%"></span></div></div>
+    {% else %}<p class="empty">Not enrolled in a course here.</p>{% endfor %}
+  </section>
+</div>
+{% endblock %}

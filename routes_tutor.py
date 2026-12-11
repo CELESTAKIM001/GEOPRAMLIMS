@@ -10,7 +10,7 @@ from flask import Blueprint, Response, abort, flash, redirect, render_template, 
 from werkzeug.security import generate_password_hash
 
 from analysis import a_total, analyse
-from billing import mark_paid, open_invoice, quote
+from billing import can_pay, can_view, mark_paid, open_invoice, quote
 from core import (cfg, current_user, gen_id, gen_password, get_db, institution_of, institution_ok,
                   login_required, norm, now, oid, parse_local, settings, valid_email)
 from mailer import read_upload, send_email
@@ -58,7 +58,9 @@ def home():
         a["state"] = status_of(a)
     return render_template("tutor/home.html", items=items, inst=institution_of(me), ok=institution_ok(me),
                            courses=list(db.courses.find({"tutor_id": me["_id"]}).sort("created", -1)),
-                           unpaid=list(db.invoices.find({"tutor_id": me["_id"], "status": "unpaid", "total": {"$gt": 0}})))
+                           unpaid=list(db.invoices.find({"payer_id": me["_id"], "status": "unpaid", "total": {"$gt": 0}})),
+                           waiting=list(db.invoices.find({"tutor_id": me["_id"], "payer": "institution", "status": "unpaid",
+                                                          "total": {"$gt": 0}})))
 
 
 @bp.route("/institution", methods=["GET", "POST"])
@@ -94,7 +96,7 @@ def institution():
                 db.users.insert_one({"name": name, "email": email, "role": "tutor", "password": generate_password_hash(pw),
                                      "must_change_password": True, "email_verified": False, "status": "active",
                                      "institution_id": inst["_id"], "institution_name": inst["name"],
-                                     "inst_role": "member", "created": now()})
+                                     "inst_role": "member", "billing": "institution", "created": now()})
                 ok, err = send_email(email, f"{me['name']} invited you to GEOPRAM LIMS", "welcome", name=name,
                                      temp_password=pw, institution=inst, pending=inst["status"] != "verified",
                                      inviter=me["name"])
@@ -232,30 +234,42 @@ def billing(aid):
             mark_paid(inv, method="no charge")
             flash("No charge at the current GEOPRAM rates. The assessment is ready to publish.", "ok")
             return redirect(url_for("tutor.share", aid=aid))
-        send_email(me["email"], f"Invoice {inv['number']} for {a['title']}", "invoice", inv=inv,
-                   pay_url=cfg("PUBLIC_BASE_URL") + url_for("tutor.invoice", iid=inv["_id"]))
+        pay_url = cfg("PUBLIC_BASE_URL") + url_for("tutor.invoice", iid=inv["_id"])
+        if inv.get("payer") == "institution":
+            send_email(inv["bill_to"]["email"], f"Please pay invoice {inv['number']}: {me['name']}'s {a['kind']}", "invoice",
+                       inv=inv, pay_url=pay_url, cc=[me["email"]])
+            flash(f"Invoice sent to {inv['bill_to']['attention']} ({inv['bill_to']['name']}) to pay. "
+                  "You can publish as soon as it is paid.", "ok")
+            return redirect(url_for("tutor.billing", aid=aid))
+        send_email(me["email"], f"Invoice {inv['number']} for {a['title']}", "invoice", inv=inv, pay_url=pay_url)
         return redirect(url_for("tutor.invoice", iid=inv["_id"]))
     invoices = list(db.invoices.find({"assessment_id": a["_id"]}).sort("created", -1))
-    return render_template("tutor/billing.html", a=a, q=quote(a), invoices=invoices, ok=institution_ok(me))
+    from billing import payer_for
+    return render_template("tutor/billing.html", a=a, q=quote(a), invoices=invoices, ok=institution_ok(me),
+                           payer=payer_for(me))
 
 
 @bp.route("/invoices")
 @login_required("tutor")
 def invoices():
-    items = list(get_db().invoices.find({"tutor_id": current_user()["_id"]}).sort("created", -1))
+    me = current_user()
+    q = {"$or": [{"tutor_id": me["_id"]}, {"payer_id": me["_id"]}]}
+    if me.get("inst_role") == "owner":
+        q["$or"].append({"institution_id": me.get("institution_id")})
+    items = list(get_db().invoices.find(q).sort("created", -1))
     return render_template("tutor/invoices.html", items=items)
 
 
 @bp.route("/invoices/<iid>")
 @login_required("tutor")
 def invoice(iid):
-    inv = get_db().invoices.find_one({"_id": oid(iid), "tutor_id": current_user()["_id"]})
-    if not inv:
+    inv = get_db().invoices.find_one({"_id": oid(iid)})
+    if not can_view(current_user(), inv):
         abort(404)
     pay = None
     if inv.get("payment_id"):
         pay = get_db().payments.find_one({"_id": inv["payment_id"]})
-    return render_template("tutor/invoice.html", inv=inv, pay=pay)
+    return render_template("tutor/invoice.html", inv=inv, pay=pay, payable=can_pay(current_user(), inv))
 
 
 @bp.post("/assessments/<aid>/publish")
@@ -401,84 +415,3 @@ def takeover(tid):
         get_db().attempts.update_one({"_id": t["_id"]}, {"$set": {"takeover": True}})
         flash(f"{t['name']} can now continue on another device, with the same timer.", "ok")
     return redirect(request.referrer or "/tutor")
-
-
-# ------------------------------------------------------------------ courses (Google Drive links, no video hosting)
-def my_course(cid):
-    c = get_db().courses.find_one({"_id": oid(cid)})
-    if not c or c["tutor_id"] != current_user()["_id"]:
-        abort(404)
-    return c
-
-
-@bp.route("/courses/new", methods=["POST"])
-@login_required("tutor")
-def course_new():
-    me = current_user()
-    title = request.form.get("title", "").strip()
-    if not title:
-        flash("Give the course a title.", "error")
-        return redirect(url_for("tutor.home"))
-    cid = get_db().courses.insert_one({"title": title, "code": request.form.get("code", "").strip(),
-                                       "description": "", "links": [], "students": [], "published": False,
-                                       "tutor_id": me["_id"], "tutor_name": me["name"], "tutor_email": me["email"],
-                                       "institution_id": me.get("institution_id"), "created": now()}).inserted_id
-    return redirect(url_for("tutor.course", cid=cid))
-
-
-@bp.route("/courses/<cid>", methods=["GET", "POST"])
-@login_required("tutor")
-def course(cid):
-    c = my_course(cid)
-    db = get_db()
-    created = []
-    if request.method == "POST":
-        f = request.form
-        act = f.get("action")
-        if act == "details":
-            db.courses.update_one({"_id": c["_id"]}, {"$set": {"title": f.get("title", c["title"]).strip(),
-                                                               "code": f.get("code", "").strip(),
-                                                               "description": f.get("description", "")}})
-            flash("Course saved.", "ok")
-        elif act == "publish":
-            db.courses.update_one({"_id": c["_id"]}, {"$set": {"published": not c.get("published")}})
-        elif act == "link":
-            url = f.get("url", "").strip()
-            if not re.match(r"^https://(drive|docs)\.google\.com/", url):
-                flash("Paste a Google Drive link (https://drive.google.com/...). Share it as 'Anyone with the link' or with the students' emails.", "error")
-            else:
-                db.courses.update_one({"_id": c["_id"]}, {"$push": {"links": {
-                    "id": gen_id(6), "title": f.get("title", "").strip() or "Course materials", "url": url,
-                    "note": f.get("note", "").strip()}}})
-                flash("Link added.", "ok")
-        elif act == "unlink":
-            db.courses.update_one({"_id": c["_id"]}, {"$pull": {"links": {"id": f.get("id")}}})
-        elif act == "enrol":
-            me = current_user()
-            for raw in f.get("lines", "").splitlines():
-                parts = [p.strip() for p in raw.split(",")]
-                if len(parts) < 2 or not valid_email(parts[1].lower()):
-                    continue
-                email = parts[1].lower()
-                u = db.users.find_one({"email": email})
-                if not u:
-                    pw = gen_password()
-                    uid = db.users.insert_one({"name": parts[0], "email": email, "reg_no": parts[2] if len(parts) > 2 else "",
-                                               "role": "student", "password": generate_password_hash(pw),
-                                               "must_change_password": True, "email_verified": True, "status": "active",
-                                               "institution_id": me.get("institution_id"), "created": now()}).inserted_id
-                    ok, _ = send_email(email, f"You're enrolled in {c['title']}", "welcome", name=parts[0],
-                                       temp_password=pw, course=c, institution=None, pending=False)
-                    created.append({"name": parts[0], "email": email, "emailed": ok})
-                    u = {"_id": uid, "role": "student"}
-                if u["role"] == "student":
-                    db.courses.update_one({"_id": c["_id"]}, {"$addToSet": {"students": u["_id"]}})
-            flash(f"Students enrolled. {len(created)} new account(s); login details were emailed to them.", "ok")
-        elif act == "remove":
-            db.courses.update_one({"_id": c["_id"]}, {"$pull": {"students": oid(f.get("uid"))}})
-        if not created:
-            return redirect(url_for("tutor.course", cid=cid))
-        c = my_course(cid)
-    students = list(db.users.find({"_id": {"$in": c.get("students", [])}}).sort("name", 1))
-    subs = list(db.uploads.find({"course_id": c["_id"]}).sort("created", -1).limit(100))
-    return render_template("tutor/course.html", c=c, students=students, subs=subs, created=created)

@@ -2,6 +2,7 @@
 {% block title %}Institution{% endblock %}
 {% block content %}
 <h1>{{ inst.name }}</h1>
+{% if me.inst_role == "owner" %}{% include "inst/_nav.html" %}{% endif %}
 <div class="grid2">
   <section class="card">
     <h2>Status</h2>

@@ -1,0 +1,41 @@
+{# Server-drawn charts: no JavaScript library needed. Red = values, black = labels. #}
+{% macro columns(data, key='n', label='label', fmt='{:.0f}', title='', unit='', maxv=None, h=180) -%}
+{% set n = data|length %}
+{% set top = maxv or ((data|map(attribute=key)|select|max) if data|map(attribute=key)|select|list else 1) %}
+{% set W = 640 %}{% set pad = 28 %}{% set bw = ((W - pad*2) / (n if n else 1)) %}
+<svg viewBox="0 0 {{ W }} {{ h + 46 }}" width="100%" role="img" aria-label="{{ title }}" class="chart">
+  <line x1="{{ pad }}" y1="{{ h }}" x2="{{ W - pad }}" y2="{{ h }}" stroke="#D6D6D6"/>
+  {% for d in data %}{% set v = d[key] or 0 %}{% set bh = (v / top * (h - 24)) if top else 0 %}
+    {% set x = pad + loop.index0 * bw + bw*0.18 %}
+    <rect x="{{ x }}" y="{{ h - bh }}" width="{{ bw*0.64 }}" height="{{ bh }}" rx="3" fill="#C8102E"><title>{{ d[label] }}: {{ fmt.format(v) }}{{ unit }}</title></rect>
+    {% if v %}<text x="{{ x + bw*0.32 }}" y="{{ h - bh - 6 }}" text-anchor="middle" font-size="12" font-weight="700" fill="#111">{{ fmt.format(v) }}{{ unit }}</text>{% endif %}
+    <text x="{{ x + bw*0.32 }}" y="{{ h + 18 }}" text-anchor="middle" font-size="11" fill="#555">{{ d[label] }}</text>
+  {% endfor %}
+</svg>
+{%- endmacro %}
+
+{% macro bars(data, key, label, fmt='{:.0f}', unit='', maxv=100, sub=None) -%}
+<div class="hbars">
+{% for d in data %}{% set v = d[key] %}
+  <div class="hbar"><span class="lab" title="{{ d[label] }}">{{ d[label] }}{% if sub %}<small>{{ d[sub] }}</small>{% endif %}</span>
+    <span class="trk"><span style="width: {{ ((v or 0) / maxv * 100)|round(1) }}%"></span></span>
+    <span class="val">{{ fmt.format(v) ~ unit if v is not none else '—' }}</span></div>
+{% endfor %}
+</div>
+{%- endmacro %}
+
+{% macro line(points, title='', h=200, mark=None) -%}
+{% set n = points|length %}{% set W = 640 %}{% set pad = 34 %}
+{% set step = ((W - pad*2) / (n - 1)) if n > 1 else 0 %}
+<svg viewBox="0 0 {{ W }} {{ h + 40 }}" width="100%" role="img" aria-label="{{ title }}" class="chart">
+  {% for g in [0, 25, 50, 75, 100] %}{% set y = h - g / 100 * (h - 16) %}
+    <line x1="{{ pad }}" y1="{{ y }}" x2="{{ W - pad }}" y2="{{ y }}" stroke="#EEE"/><text x="{{ pad - 6 }}" y="{{ y + 4 }}" text-anchor="end" font-size="10" fill="#777">{{ g }}%</text>
+  {% endfor %}
+  {% if mark is not none %}{% set my = h - mark / 100 * (h - 16) %}<line x1="{{ pad }}" y1="{{ my }}" x2="{{ W - pad }}" y2="{{ my }}" stroke="#111" stroke-dasharray="4 4"/><text x="{{ W - pad }}" y="{{ my - 5 }}" text-anchor="end" font-size="10" fill="#111">pass mark</text>{% endif %}
+  <polyline fill="none" stroke="#C8102E" stroke-width="3" stroke-linejoin="round" points="{% for p in points %}{{ pad + (loop.index0 * step if n > 1 else (W - pad*2)/2) }},{{ h - p.v / 100 * (h - 16) }} {% endfor %}"/>
+  {% for p in points %}{% set x = pad + (loop.index0 * step if n > 1 else (W - pad*2)/2) %}
+    <circle cx="{{ x }}" cy="{{ h - p.v / 100 * (h - 16) }}" r="5" fill="{{ '#111' if p.passed else '#C8102E' }}" stroke="#fff" stroke-width="2"><title>{{ p.title }}: {{ p.v|round(1) }}%</title></circle>
+    {% if n <= 14 or loop.index0 % ((n // 10) + 1) == 0 %}<text x="{{ x }}" y="{{ h + 18 }}" text-anchor="middle" font-size="10" fill="#555">{{ p.label }}</text>{% endif %}
+  {% endfor %}
+</svg>
+{%- endmacro %}

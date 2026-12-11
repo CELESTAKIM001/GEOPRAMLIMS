@@ -1,0 +1,7 @@
+{% set ep = request.endpoint %}
+<nav class="subnav" aria-label="Institution">
+  <a href="/institution" class="{{ 'on' if ep == 'inst.overview' }}">Analytics</a>
+  <a href="/institution/students" class="{{ 'on' if ep in ('inst.students','inst.student') }}">Students</a>
+  <a href="/tutor/invoices" class="{{ 'on' if ep == 'tutor.invoices' }}">Invoices</a>
+  <a href="/tutor/institution" class="{{ 'on' if ep == 'tutor.institution' }}">Tutors &amp; verification</a>
+</nav>

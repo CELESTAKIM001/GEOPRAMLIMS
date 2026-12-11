@@ -35,10 +35,11 @@ def create_app():
     from routes_auth import bp as auth_bp
     from routes_admin import bp as admin_bp
     from routes_tutor import bp as tutor_bp
-    from routes_student import bp as student_bp
+    from courses import bp as courses_bp
+    from routes_inst import bp as inst_bp
     from routes_exam import bp as exam_bp
     from routes_pay import bp as pay_bp
-    for b in (auth_bp, admin_bp, tutor_bp, student_bp, exam_bp, pay_bp):
+    for b in (auth_bp, admin_bp, tutor_bp, courses_bp, inst_bp, exam_bp, pay_bp):
         app.register_blueprint(b)
     # Secret admin path from ADMIN_ROUTE (e.g. /admintyuiopoiuytr)
     from routes_auth import admin_login

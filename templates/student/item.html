@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block title %}{{ it.title }}{% endblock %}
+{% block body_class %}protected{% endblock %}
+{% block body_attrs %}data-watermark="{{ me.name }} · {{ me.reg_no or me.email }}"{% endblock %}
+{% block content %}
+<p class="crumbs"><a href="/learn/course/{{ c._id }}">{{ c.title }}</a> / Step {{ n }} of {{ total }}</p>
+<p class="eyebrow">{{ KINDS[it.kind] }}</p>
+<h1>{{ it.title }}</h1>
+
+{% if result %}
+  {% set ok = result.passed %}
+  <div class="result-card {{ 'pass' if ok else 'fail' }}">
+    <div class="pay-ic {{ 'success' if ok else 'failed' }}" aria-hidden="true">{% if ok %}<svg class="check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"/></svg>{% else %}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M7 7l10 10M17 7L7 17"/></svg>{% endif %}</div>
+    <div><h2>{{ 'Passed!' if ok else 'Not passed yet' }} · {{ result.pct|round|int }}%</h2>
+      <p>{% if ok %}Well done. {% if nxt %}The next step is open.{% else %}That was the last step.{% endif %}
+         {% elif it.kind == 'lesson' %}You needed {{ it.pass_mark|round|int }}%. Go through the lesson again, then retake the quiz.
+         {% else %}You needed {{ it.pass_mark|round|int }}%. Revise, then try again{% if left is not none %} ({{ left }} attempt{{ 's' if left != 1 }} left){% endif %}.{% endif %}</p>
+      {% if ok and nxt %}<a class="btn" href="/learn/course/{{ c._id }}/item/{{ nxt.id }}">Next: {{ nxt.title }} →</a>{% elif ok %}<a class="btn" href="/learn/course/{{ c._id }}">Back to the course</a>{% endif %}
+    </div>
+  </div>
+{% endif %}
+
+{% if it.notes %}<section class="card"><p style="white-space:pre-line;margin:0">{{ it.notes }}</p></section>{% endif %}
+
+{% if it.kind == 'lesson' %}
+<section class="card">
+  <h2>1 · Study the lesson</h2>
+  {% for l in it.links %}<a class="drive-link" href="{{ l.url }}" target="_blank" rel="noopener"><span class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></span><span class="grow"><b>{{ l.title }}</b><br><span class="small muted">Opens in a new tab</span></span></a>
+  {% else %}{% if not it.notes %}<p class="muted">Your tutor will share the material for this lesson in class or in the course materials.</p>{% endif %}{% endfor %}
+  {% if st.status == 'passed' %}<p class="chip success">Completed</p>
+  {% elif not preview %}
+    {% if st.ack %}<p class="chip success">Lesson studied</p>
+    {% else %}
+      <form method="post" action="/learn/course/{{ c._id }}/item/{{ it.id }}/done">
+        <input type="hidden" name="_csrf" value="{{ csrf_token }}">
+        <button class="btn" type="submit" {% if wait %}disabled data-wait="{{ wait }}"{% endif %}>{% if wait %}Keep studying: {{ (wait // 60) }}:{{ '%02d'|format(wait % 60) }}{% else %}I have finished this lesson{% endif %}</button>
+      </form>
+      {% if it.min_minutes %}<p class="small muted">Spend at least {{ it.min_minutes }} minute(s) on this lesson.</p>{% endif %}
+    {% endif %}
+  {% endif %}
+</section>
+{% endif %}
+
+{% if it.questions %}
+<section class="card">
+  <h2>{{ '2 · Lesson quiz' if it.kind == 'lesson' else 'Take the ' ~ KINDS[it.kind] }}</h2>
+  <p class="small muted">{{ it.questions|length }} questions · pass mark {{ it.pass_mark|round|int }}%{% if it.time_limit %} · {{ it.time_limit }} minutes{% endif %}{% if left is not none %} · {{ left }} attempt{{ 's' if left != 1 }} left{% endif %}. Correct answers are not shown.</p>
+  {% if st.status == 'passed' %}<p class="chip success">Passed · best {{ st.best|round|int }}%</p>
+  {% elif preview %}<p class="muted">Students start the quiz here.</p>
+  {% elif it.kind == 'lesson' and not st.ack %}<p class="muted">Finish step 1 to open the quiz.</p>
+  {% elif left == 0 %}<p class="flash flash-warn">No attempts left. Ask your tutor to reset it.</p>
+  {% elif it.kind != 'lesson' and wait %}<button class="btn" disabled data-wait="{{ wait }}">Revise: retry in {{ (wait // 60) }}:{{ '%02d'|format(wait % 60) }}</button>
+  {% else %}
+    <form method="post" action="/learn/course/{{ c._id }}/item/{{ it.id }}/start"><input type="hidden" name="_csrf" value="{{ csrf_token }}"><button class="btn" type="submit">Start {{ 'quiz' if it.kind == 'lesson' else KINDS[it.kind] }}</button></form>
+  {% endif %}
+</section>
+{% endif %}
+<a class="btn btn-outline" href="/learn/course/{{ c._id }}">← Course path</a>
+{% endblock %}
+{% block scripts %}<script src="/static/js/protect.js"></script>
+<script>
+document.querySelectorAll("[data-wait]").forEach(function (b) {
+  var left = parseInt(b.dataset.wait, 10), label = b.textContent.split(":")[0].replace(/\s+\d+$/, "");
+  var t = setInterval(function () {
+    left--; if (left <= 0) { clearInterval(t); location.reload(); return; }
+    b.textContent = label + " " + Math.floor(left / 60) + ":" + String(left % 60).padStart(2, "0");
+  }, 1000);
+});
+</script>{% endblock %}

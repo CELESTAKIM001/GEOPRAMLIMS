@@ -406,3 +406,60 @@ h1 + .row,.row.between.wrap-row{margin-bottom:12px}
 .pwrap input{padding-right:64px}
 .pwrap button{top:5px;height:44px;right:8px}
 .kv{margin-bottom:16px}
+.chart{display:block;max-width:100%;height:auto;overflow:visible}
+.hbars .hbar .lab{width:160px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hbars .hbar .lab small{display:block;color:var(--muted);font-size:.72rem}
+@media(max-width:600px){.hbars .hbar .lab{width:110px}}
+.path{list-style:none;margin:0;padding:0;position:relative}
+.path-item{display:flex;gap:12px;align-items:center;padding:12px 6px;border-bottom:1px solid var(--line)}
+.path-dot{width:34px;height:34px;flex:none;border-radius:50%;display:flex;align-items:center;justify-content:center;font-weight:700;background:var(--ink);color:#fff}
+.path-item.kind-cat .path-dot{background:var(--red)}
+.path-item.kind-exam .path-dot{background:var(--red);box-shadow:0 0 0 3px var(--red-tint)}
+.course-grid{display:grid;gap:18px}
+@media(min-width:960px){.course-grid{grid-template-columns:1.6fr 1fr;align-items:start}}
+.step-done .path-dot{background:#111}
+.step-open .path-dot,.step-failed .path-dot{background:var(--red)}
+.step-locked{opacity:.6}.step-locked .path-dot{background:#D9D9D9;color:#555}
+.result-card{display:flex;gap:16px;align-items:center;background:#fff;border-radius:14px;box-shadow:var(--shadow);padding:18px;margin-bottom:18px;border-top:5px solid #111}
+.result-card.fail{border-top-color:var(--red)}
+.result-card .pay-ic{margin:0;flex:none}
+.result-card h2{margin:0 0 4px}
+.btn[disabled]{background:#BDBDBD;border-color:#BDBDBD;cursor:not-allowed}
+
+/* ---------- landing v2 (compact on laptops) ---------- */
+.landing .wrap{max-width:none;padding:0}
+.lhero{background:linear-gradient(180deg,#fff 0%,#F4F4F4 100%);border-bottom:1px solid var(--line)}
+.lhero-in{max-width:1180px;margin:0 auto;padding:28px 18px 32px;display:grid;gap:24px;align-items:center}
+.lhero h1{font-size:clamp(1.9rem,4.2vw,3rem);line-height:1.08;letter-spacing:-.02em;margin:8px 0 12px}
+.lhero .lead{max-width:560px;margin:0 0 18px}
+.lhero-art{position:relative}
+.lhero-art img{width:100%;aspect-ratio:4/3;object-fit:cover;object-position:center 35%;border-radius:18px;box-shadow:0 20px 50px rgba(0,0,0,.18);display:block}
+.float{position:absolute;background:#fff;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:10px 14px;font-size:.85rem;display:flex;align-items:center;gap:8px}
+.float.f1{left:-10px;bottom:22px;flex-direction:column;align-items:flex-start;gap:0}
+.float.f1 b{font-size:1.5rem;color:var(--red);line-height:1}
+.float.f1 span{color:var(--muted);font-size:.75rem}
+.float.f2{right:-8px;top:18px;font-weight:600}
+.float .dot{width:10px;height:10px;border-radius:50%;background:#111;box-shadow:0 0 0 4px #E6E6E6}
+.ticks{list-style:none;padding:0;margin:16px 0 0;display:flex;flex-wrap:wrap;gap:6px 18px;color:var(--ink-2);font-size:.92rem}
+.ticks li::before{content:"✓";color:var(--red);font-weight:800;margin-right:6px}
+.ticks.col{flex-direction:column;margin:10px 0 18px}
+@media(min-width:900px){.lhero-in{grid-template-columns:1.05fr 1fr;padding:40px 24px 44px;gap:44px}.lhero-art img{aspect-ratio:16/11}}
+@media(max-width:600px){.float.f1{left:8px}.float.f2{right:8px}}
+.lsec{max-width:1180px;margin:0 auto;padding:40px 18px}
+.lhead{max-width:640px;margin-bottom:20px}
+.lhead h2,.split h2{font-size:clamp(1.4rem,2.6vw,1.9rem);margin:0 0 6px;letter-spacing:-.01em}
+.lhead p{color:var(--muted);margin:0}
+.fgrid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.fcard{background:#fff;border-radius:14px;box-shadow:var(--shadow);overflow:hidden;display:flex;flex-direction:column}
+.fcard img{width:100%;aspect-ratio:16/10;object-fit:cover;display:block}
+.fcard div{padding:14px 16px 16px}
+.fcard h3{margin:0 0 6px;font-size:1.05rem}
+.fcard p{margin:0;color:var(--ink-2);font-size:.92rem}
+.split{display:grid;gap:22px;align-items:center}
+.split img{width:100%;border-radius:16px;aspect-ratio:16/10;object-fit:cover;box-shadow:var(--shadow)}
+@media(min-width:900px){.split{grid-template-columns:1fr 1fr;gap:44px}}
+.lsteps{background:var(--ink)}
+.lsteps .lsec{padding:28px 18px}
+.lhero-art img,.fcard img,.split img{height:auto}
+@media(min-width:900px){.lhero-art img{max-height:440px}}
+.lsteps .step b{color:#fff}

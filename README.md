@@ -16,6 +16,31 @@ Flask + MongoDB Atlas + M-Pesa Daraja (STK push) + Gmail SMTP. Built for Vercel.
 | **Student** | Gets login details by email when enrolled; sees course materials (Drive links) and emails documents to the tutor. |
 | **Candidate** | Opens an assessment link or QR code. Gets in with an access code, a school email domain, an email list or a name / reg. no. list; optionally confirms their email with a code first. |
 
+### Who pays
+* A tutor who **registered themselves** (new institution, or joined with the institution code) pays their own invoices.
+* A tutor **added by the institution** (invited from Institution → Tutors) is billed to the **institution**: the
+  invoice goes to the institution owner by email (tutor copied), only the owner can pay it, and the receipt goes to
+  the owner with the tutor copied. The tutor can publish as soon as it is paid.
+
+### Institution analytics (owner → Analytics)
+Average score, pass rate, attempts and candidates; charts of activity and average score by month, the score
+distribution and recent assessments; per-tutor and per-course tables; every student with attempts, passes,
+average and best score (search, sort, CSV), and a page per student with a scores-over-time chart and course
+progress. Charts are drawn on the server (no chart library).
+
+### Courses as learning paths
+A course is an ordered path of **lessons, CATs and a final exam**. Each lesson can hold notes, optional video or
+file links (Google Drive video, a zip of videos, PDFs) and an optional quiz.
+* Items open strictly in order; passing an item opens the next.
+* Lesson: the student opens it, studies, and confirms "I have finished" (after the tutor's minimum study time,
+  if set). Then the lesson quiz opens. **Failing sends the student back to the lesson** (minimum study time again)
+  before the next try. Correct answers are never shown.
+* CAT / exam: wait time after a fail, attempt limit, time limit, pass mark; the tutor can reset a student.
+* Passing the last item completes the course (emails to student and tutor). Tutors see a progress grid + CSV.
+* Course quizzes run in the same secure exam mode as shared assessments.
+* Note: a website cannot see whether a Google Drive video was actually watched; the minimum study time is
+  what enforces time on the lesson.
+
 ### Self-serve billing
 1. The tutor sets the assessment type, **number of candidates**, and whether to add **results analysis**.
 2. The invoice is calculated from **GEOPRAM settings** (admin → GEOPRAM settings):
@@ -64,7 +89,7 @@ deadlines run on the server. (A website cannot block the operating system's scre
 second phone's camera.)
 
 ### Not included (by request)
-No video hosting. Courses link to Google Drive folders that the admin or tutor shares with students.
+No video hosting: lessons link to Google Drive (single videos or a zip). Courses are not billed.
 
 ---
 
@@ -122,7 +147,8 @@ analysis.py         results analysis (grades, pass rate, question difficulty)
 routes_auth.py      register, email codes, login, reset, admin sign-in
 routes_admin.py     admin console
 routes_tutor.py     assessments, billing, sharing, results, courses
-routes_student.py   student courses and document sending
+courses.py          learning paths (lessons, quizzes, CATs, exam), tutor + student pages
+routes_inst.py      institution analytics (owner)
 routes_exam.py      public assessment entry and attempt
 routes_pay.py       M-Pesa pay, live status, callback, receipts
 templates/          pages and emails (templates/email/)
